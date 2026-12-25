@@ -1,7 +1,8 @@
-"""macOS actions: volume and keyboard shortcuts."""
+"""macOS actions: volume, media keys, and keyboard shortcuts."""
 
 import ctypes
 
+import AppKit
 import Quartz
 
 
@@ -90,7 +91,7 @@ def set_volume(level: float) -> None:
         raise ActionError(f"Could not set the output volume (CoreAudio error {status}).")
 
 
-# --- Keyboard (Quartz) ---------------------------------------
+# --- Keyboard and media keys (Quartz) ---------------------------------------
 
 _CONTROL = Quartz.kCGEventFlagMaskControl
 _SHIFT = Quartz.kCGEventFlagMaskShift
@@ -98,6 +99,7 @@ _SHIFT = Quartz.kCGEventFlagMaskShift
 _ARROW = Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad
 
 _KEY_TAB, _KEY_LEFT, _KEY_RIGHT = 48, 123, 124
+_MEDIA_PLAY, _MEDIA_NEXT, _MEDIA_PREVIOUS = 16, 17, 18
 
 
 def can_send_keys() -> bool:
@@ -121,6 +123,35 @@ def _press(key: int, flags: int) -> None:
         event = Quartz.CGEventCreateKeyboardEvent(None, key, is_down)
         Quartz.CGEventSetFlags(event, flags)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+
+def _press_media(key: int) -> None:
+    _require_key_access()
+    for state in (0xA, 0xB):  # down, up
+        event = AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+            AppKit.NSEventTypeSystemDefined,
+            (0, 0),
+            state << 8,
+            0,
+            0,
+            None,
+            8,  # media key subtype
+            (key << 16) | (state << 8),
+            -1,
+        )
+        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event.CGEvent())
+
+
+def play_pause() -> None:
+    _press_media(_MEDIA_PLAY)
+
+
+def next_song() -> None:
+    _press_media(_MEDIA_NEXT)
+
+
+def previous_song() -> None:
+    _press_media(_MEDIA_PREVIOUS)
 
 
 def next_tab() -> None:

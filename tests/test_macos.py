@@ -1,3 +1,4 @@
+import AppKit
 import pytest
 import Quartz
 
@@ -38,9 +39,20 @@ def test_shortcuts_press_and_release(posted, action, key, modifiers):
         assert Quartz.CGEventGetFlags(event) & (CONTROL | SHIFT) == modifiers
 
 
+@pytest.mark.parametrize(
+    ("action", "key"),
+    [(macos.play_pause, 16), (macos.next_song, 17), (macos.previous_song, 18)],
+)
+def test_media_keys_press_and_release(posted, action, key):
+    action()
+    events = [AppKit.NSEvent.eventWithCGEvent_(e) for e in posted]
+    assert [e.subtype() for e in events] == [8, 8]
+    assert [e.data1() for e in events] == [(key << 16) | 0xA00, (key << 16) | 0xB00]
+
+
 def test_keys_fail_loudly_without_permission(posted, monkeypatch):
     monkeypatch.setattr(macos, "can_send_keys", lambda: False)
-    for action in (macos.next_tab, macos.next_workspace):
+    for action in (macos.next_tab, macos.play_pause):
         with pytest.raises(macos.ActionError):
             action()
     assert posted == []
