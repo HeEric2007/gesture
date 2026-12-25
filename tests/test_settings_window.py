@@ -86,6 +86,13 @@ def test_the_main_switch_follows_the_engine(calls):
     assert not window.power.state()
 
 
+def test_clicking_a_switch_flips_it(calls):
+    window = make(calls)
+    window.messages.performClick_(None)
+    assert not window.messages.state()
+    assert calls["changes"] == [Settings(show_messages=False)]
+
+
 def test_everything_fits_in_the_window(calls):
     window = make(calls)
     window.window.contentView().layoutSubtreeIfNeeded()

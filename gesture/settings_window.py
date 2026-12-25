@@ -43,13 +43,12 @@ class SettingsWindow:
         self.sliders: dict[str, AppKit.NSSlider] = {}
         self._values: dict[str, AppKit.NSTextField] = {}
 
-        self.power = AppKit.NSSwitch.alloc().init()
+        self.power = ui.Switch.alloc().init()
         ui.connect(self.power, lambda _: on_power())
         self.power.setAccessibilityLabel_("Gesture")
         self._status = _label("", 11, secondary=True)
         self._hand = _app_picture()
-        self.messages = AppKit.NSSwitch.alloc().init()
-        self.messages.setControlSize_(AppKit.NSControlSizeSmall)
+        self.messages = ui.Switch.alloc().init()
         self.messages.setAccessibilityLabel_("Show actions in the menu bar")
         ui.connect(self.messages, self._messages_changed)
         self.reset = _button("Restore Defaults", lambda _: self._change(Settings(), show=True))
@@ -99,7 +98,7 @@ class SettingsWindow:
     def show_status(self, is_on: bool, text: str) -> None:
         """Match the main switch to whether gestures are running."""
         if bool(self.power.state()) != is_on:
-            self.power.animator().setState_(int(is_on))
+            self.power.setState_(int(is_on))
         color = AppKit.NSColor.systemGreenColor() if is_on else AppKit.NSColor.tertiaryLabelColor()
         self._hand.setContentTintColor_(color)
         self._status.setStringValue_(text)
@@ -146,7 +145,7 @@ class SettingsWindow:
         digits = 2 if name == "volume_per_circle" else 1
         self._change(replace(self.settings, **{name: round(slider.doubleValue(), digits)}))
 
-    def _messages_changed(self, switch: AppKit.NSSwitch) -> None:
+    def _messages_changed(self, switch: ui.Switch) -> None:
         self._change(replace(self.settings, show_messages=bool(switch.state())))
 
     def _change(self, settings: Settings, show: bool = False) -> None:

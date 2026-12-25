@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import AppKit
 import objc
+import Quartz
 
 
 class Callback(AppKit.NSObject):
@@ -20,6 +21,51 @@ class Callback(AppKit.NSObject):
 
 
 _callbacks: list[Callback] = []  # controls do not keep their targets alive
+
+
+class Switch(AppKit.NSButton):
+    """An on/off switch that is green whenever it is on.
+
+    The macOS one turns gray while another window is in front, which looks like off.
+    """
+
+    SIZE = (38, 22)
+
+    def init(self):
+        self = objc.super(Switch, self).initWithFrame_(((0, 0), self.SIZE))
+        if self is None:
+            return None
+        self.setButtonType_(AppKit.NSButtonTypePushOnPushOff)
+        self.setBordered_(False)
+        self.setTitle_("")
+        self.setWantsLayer_(True)
+        self.setLayerContentsRedrawPolicy_(AppKit.NSViewLayerContentsRedrawOnSetNeedsDisplay)
+        width, height = self.SIZE
+        self.track, self.knob = Quartz.CALayer.layer(), Quartz.CALayer.layer()
+        self.track.setFrame_(((0, 0), self.SIZE))
+        self.track.setCornerRadius_(height / 2)
+        self.knob.setBounds_(((0, 0), (height - 4, height - 4)))
+        self.knob.setCornerRadius_(height / 2 - 2)
+        self.knob.setBackgroundColor_(AppKit.NSColor.whiteColor().CGColor())
+        self.knob.setShadowOpacity_(0.2)
+        self.knob.setShadowRadius_(1.5)
+        self.knob.setShadowOffset_((0, -1))
+        for layer in (self.track, self.knob):
+            self.layer().addSublayer_(layer)
+        self.widthAnchor().constraintEqualToConstant_(width).setActive_(True)
+        self.heightAnchor().constraintEqualToConstant_(height).setActive_(True)
+        return self
+
+    def wantsUpdateLayer(self):
+        return True
+
+    def updateLayer(self):
+        # Core Animation slides and fades these changes by itself.
+        width, height = self.SIZE
+        is_on = bool(self.state())
+        color = AppKit.NSColor.systemGreenColor() if is_on else AppKit.NSColor.tertiaryLabelColor()
+        self.track.setBackgroundColor_(color.CGColor())
+        self.knob.setPosition_((width - height / 2 if is_on else height / 2, height / 2))
 
 
 def connect(control, function: Callable) -> None:
