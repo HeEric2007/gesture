@@ -27,6 +27,22 @@ def test_installing_again_keeps_the_app_and_its_permissions(app):
     assert (app / "Contents" / "MacOS" / "Gesture").stat().st_mtime_ns == before
 
 
+def test_updating_replaces_the_code_but_keeps_unchanged_packages(tmp_path):
+    runtime = tmp_path / "runtime"
+    install.install_runtime(runtime)
+    packages = (runtime / "packages").stat().st_ino
+    (runtime / "gesture" / "leftover.py").touch()
+    install.install_runtime(runtime)
+    assert (runtime / "packages").stat().st_ino == packages
+    assert not (runtime / "gesture" / "leftover.py").exists()
+    assert (runtime / "python" / "lib" / "libpython3.12.dylib").exists()
+    assert [file.name for file in tmp_path.iterdir()] == ["runtime"]
+
+    (runtime / "packages.txt").write_text("older")
+    install.install_runtime(runtime)
+    assert (runtime / "packages").stat().st_ino != packages
+
+
 def test_another_app_with_the_same_name_is_left_alone(tmp_path):
     other = tmp_path / "Gesture.app"
     (other / "Contents").mkdir(parents=True)

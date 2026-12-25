@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import importlib.metadata
 import plistlib
 import shutil
 import subprocess
@@ -42,6 +43,11 @@ def _run(*command: str | Path) -> None:
         raise RuntimeError(f"{command[0]} failed: {result.stderr.strip()}")
 
 
+def _packages_version() -> str:
+    packages = {f"{p.name}=={p.version}" for p in importlib.metadata.distributions()}
+    return "\n".join([sys.version, *sorted(packages)])
+
+
 def install_runtime(runtime: Path = RUNTIME) -> None:
     """Copy the code and the packages it needs, replacing any older copy."""
     model = ensure_model()
@@ -49,13 +55,21 @@ def install_runtime(runtime: Path = RUNTIME) -> None:
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     (fresh / "models").mkdir(parents=True)
+    # Keep unchanged packages, since macOS scans new ones, which slows the next start.
+    version = _packages_version()
+    stamp = runtime / "packages.txt"
+    keep = stamp.exists() and stamp.read_text() == version and (runtime / "packages").exists()
     # With -c the copies share disk space with the originals.
-    _run("/bin/cp", "-cR", Path(numpy.__file__).parent.parent, fresh / "packages")
+    if not keep:
+        _run("/bin/cp", "-cR", Path(numpy.__file__).parent.parent, fresh / "packages")
+    (fresh / "packages.txt").write_text(version)
     _run("/bin/cp", "-cR", HERE, fresh / "gesture")
     _run("/bin/cp", "-c", model, fresh / "models" / model.name)
     (fresh / "python").symlink_to(sys.base_prefix)
     if runtime.exists():
         runtime.rename(old)
+        if keep:
+            (old / "packages").rename(fresh / "packages")
     fresh.rename(runtime)
     shutil.rmtree(old, ignore_errors=True)
 
