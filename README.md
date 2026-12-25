@@ -5,13 +5,24 @@ Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
 
 ## Status
 
-Step 1 of 5: checking that Python can control macOS. There is no hand tracking yet.
+Step 2 of 5: live hand tracking works. Gestures do not trigger actions yet.
 
     uv sync
+    uv run python -m gesture
+
+This shows your webcam with the tracked hand drawn on it. Press q or Esc to quit.
+The first run downloads the hand tracking model (8 MB). After that no internet is
+needed, and camera images never leave your Mac.
+
+To check that Python can control macOS:
+
     uv run python -m gesture.check
 
-Keyboard and media keys need Accessibility permission for the app you run this
-from (Terminal, VS Code, ...): System Settings > Privacy & Security > Accessibility.
+## Permissions
+
+In System Settings > Privacy & Security, allow the app you run this from
+(Terminal, VS Code, ...) under Camera, and under Accessibility for keyboard and
+media keys. Quit and reopen that app afterwards.
 
 ## Planned gestures
 

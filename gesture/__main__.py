@@ -1,0 +1,86 @@
+"""Show the webcam with live hand tracking. Press q or Esc to quit."""
+
+import argparse
+import sys
+import time
+
+import cv2
+
+from gesture.overlay import draw_hand, draw_status
+from gesture.tracking import HandTracker
+
+WINDOW = "Gesture"
+CAMERA_HELP = (
+    "Could not get a picture from the camera. Allow the app you are running this from "
+    "in System Settings > Privacy & Security > Camera, then quit and reopen it. "
+    "If you have more than one camera, try --camera 1."
+)
+
+
+class RateCounter:
+    """Smoothed frames per second."""
+
+    def __init__(self) -> None:
+        self.fps = 0.0
+        self._last: float | None = None
+
+    def tick(self, now: float) -> float:
+        if self._last is not None and now > self._last:
+            rate = 1 / (now - self._last)
+            self.fps = rate if not self.fps else 0.9 * self.fps + 0.1 * rate
+        self._last = now
+        return self.fps
+
+
+def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
+    rate = RateCounter()
+    while True:
+        ok, frame = camera.read()
+        if not ok:
+            raise RuntimeError(CAMERA_HELP)
+        frame = cv2.flip(frame, 1)  # mirror, so it moves the way you do
+
+        start = time.monotonic()
+        hand = tracker.find(frame, start)
+        tracking_ms = (time.monotonic() - start) * 1000
+
+        if hand:
+            draw_hand(frame, hand)
+        found = f"{hand.side} hand" if hand else "No hand"
+        fps = rate.tick(time.monotonic())
+        draw_status(
+            frame, f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms ({tracker.device})   {found}"
+        )
+        cv2.imshow(WINDOW, frame)
+
+        if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+            return
+        if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+            return
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="gesture", description=__doc__)
+    parser.add_argument("--camera", type=int, default=0, help="camera number (default: 0)")
+    parser.add_argument("--cpu", action="store_true", help="track on the CPU, using less memory")
+    args = parser.parse_args()
+
+    with HandTracker(use_gpu=not args.cpu) as tracker:
+        camera = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
+        try:
+            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            run(camera, tracker)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            pass
+        finally:
+            camera.release()
+            cv2.destroyAllWindows()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
