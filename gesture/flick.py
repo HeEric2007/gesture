@@ -10,13 +10,14 @@ from gesture.poses import is_thumb_out, palm_size
 THUMB_TIP = 4
 
 # Distances are in palm lengths and times in seconds.
-MIN_DISTANCE = 0.7  # how far the hand must move
+MIN_DISTANCE = 0.8  # how far the hand must move
 MAX_TIME = 0.25  # and how quickly
-MAX_SLOPE = 1.0  # up or down movement allowed, compared with sideways
+MAX_SLOPE = 1.5  # up or down movement allowed, compared with sideways
 MAX_GAP = 0.6  # a fast flick can blur the hand out of sight for this long
 LOST_TIME = 0.08  # if the hand vanishes for this long, judge by its last movement
-LOST_DISTANCE = 0.25  # how far it must have moved in its last LOST_WINDOW
+LOST_DISTANCE = 0.1  # how far it must have moved in its last LOST_WINDOW
 LOST_WINDOW = 0.1
+SIDE_MEMORY = 0.25  # blur can misplace the thumb just before the hand vanishes
 COOLDOWN = 0.55
 MIN_SIDE = 0.3  # how far to one side the thumb must point
 POSE_FRAMES = 15  # judge the pose over this many, since single frames are misread
@@ -36,11 +37,15 @@ class FlickDetector:
         self._path: deque[tuple[float, np.ndarray]] = deque()
         self._poses: deque[tuple[bool, float]] = deque(maxlen=POSE_FRAMES)
         self._flicked_at = -math.inf
+        self._last_side = 0
+        self._seen_at = -math.inf
+        self._side_at = -math.inf
 
     def update(self, points: np.ndarray | None, now: float) -> int:
         """Return 1 for a flick to the right, -1 for one to the left, otherwise 0."""
         if points is None:
             return self._lost(now)
+        self._seen_at = now
 
         size = palm_size(points)
         # The middle of all joints stays steady when a single one is misplaced.
@@ -52,6 +57,8 @@ class FlickDetector:
             self._path.popleft()
 
         self.side = self._find_side()
+        if self.side:
+            self._last_side, self._side_at = self.side, now
         return self._flick(now) if self.side else 0
 
     def _find_side(self) -> int:
@@ -82,23 +89,28 @@ class FlickDetector:
             if times[-1] - times[0] - hidden > MAX_TIME:
                 return 0
             if self._moved(start):
-                self._flicked_at = now
-                return self.side
+                return self._count(self.side, now)
         return 0
 
     def _lost(self, now: float) -> int:
         """Catch flicks that start in view and blur out before moving far."""
+        if now - self._seen_at > RESET_TIME:
+            self.reset()
         if not self._path:
             return 0
         last, center, _ = self._path[-1]
-        if now - last > RESET_TIME:
-            self.reset()
+        if now - last < LOST_TIME or last - self._flicked_at < COOLDOWN:
             return 0
-        if now - last < LOST_TIME or not self.side or last - self._flicked_at < COOLDOWN:
+        if last - self._side_at > SIDE_MEMORY:
             return 0
         size = float(np.median([size for _, _, size in self._path]))
-        before = next(c for time, c, _ in self._path if last - time <= LOST_WINDOW)
-        if (center - before)[0] / size * self.side < LOST_DISTANCE:
+        moves = [(center - c) / size for time, c, _ in self._path if last - time <= LOST_WINDOW]
+        across, down = max(moves, key=lambda move: move[0] * self._last_side)
+        if across * self._last_side < LOST_DISTANCE or abs(down) > MAX_SLOPE * abs(across):
             return 0
+        return self._count(self._last_side, now)
+
+    def _count(self, side: int, now: float) -> int:
         self._flicked_at = now
-        return self.side
+        self._path.clear()  # so the same movement cannot count twice
+        return side

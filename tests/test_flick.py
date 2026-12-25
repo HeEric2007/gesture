@@ -102,6 +102,22 @@ def test_other_movements_do_nothing(end, seconds):
     assert play([REST] * 15 + list(move(REST, end, seconds)) + [end] * 10) == []
 
 
+@pytest.mark.parametrize("side", [1, -1])
+def test_flicks_that_vanish_almost_at_once(side):
+    """A fast flick may show only one blurred frame of movement."""
+    positions = [REST] * 15 + [(0.2 * side, -0.15)] + [LOST] * 45 + [REST] * 30
+    assert play(positions, side, noise=1.0) == [side]
+
+
+@pytest.mark.parametrize("end", [(0, 1.5), (0.3, 1.5), (-0.5, 1.0)])
+def test_lowering_the_hand_out_of_view_does_nothing(end):
+    assert play([REST] * 15 + list(move(REST, end, 0.3)) + [LOST] * 45) == []
+
+
+def test_losing_a_still_hand_does_nothing():
+    assert play(([REST] * 20 + [LOST] * 5) * 6 + [LOST] * 45) == []
+
+
 def test_a_plain_fist_does_nothing():
     positions = [REST] * 15 + list(move(REST, (1.5, 0), 0.2)) + [(1.5, 0)] * 10
     assert play(positions, tucked=True) == []
