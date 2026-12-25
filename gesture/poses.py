@@ -46,3 +46,9 @@ def is_two_fingers(points: np.ndarray) -> bool:
     out = min(straightness(points, INDEX), straightness(points, MIDDLE))
     curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
     return out > 0.6 and curled < 0.4
+
+
+def is_three_fingers(points: np.ndarray) -> bool:
+    """Index, middle and ring fingers up, with the little finger curled."""
+    up = min(straightness(points, finger) for finger in (INDEX, MIDDLE, RING))
+    return up > 0.7 and straightness(points, LITTLE) < 0.4

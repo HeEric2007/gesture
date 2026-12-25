@@ -7,9 +7,25 @@ import time
 import cv2
 
 from gesture.flick import THUMB_TIP, FlickDetector
-from gesture.macos import ActionError, next_song, next_tab, previous_song, previous_tab
+from gesture.hold import HoldDetector
+from gesture.macos import (
+    ActionError,
+    next_song,
+    next_tab,
+    open_claude,
+    previous_song,
+    previous_tab,
+)
 from gesture.memory import memory_mb
-from gesture.overlay import draw_flick, draw_hand, draw_message, draw_spin, draw_status
+from gesture.overlay import (
+    draw_flick,
+    draw_hand,
+    draw_hold,
+    draw_message,
+    draw_spin,
+    draw_status,
+)
+from gesture.poses import is_three_fingers
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.swipe import SwipeDetector
@@ -18,6 +34,7 @@ from gesture.volume import VolumeKnob
 
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
+HOLD_SECONDS = 0.4
 CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
@@ -50,6 +67,7 @@ def run(
     knob = VolumeKnob()
     flick = FlickDetector()
     swipe = SwipeDetector()
+    three = HoldDetector(is_three_fingers, HOLD_SECONDS)
     message, message_until = "", 0.0
     memory_checked = 0.0
     picture_at = time.monotonic()
@@ -78,6 +96,7 @@ def run(
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
         swiped = swipe.update(points, start)
+        claude = three.update(points, start)
         if not spin.active:
             knob.release()
         result = None
@@ -90,6 +109,9 @@ def run(
             elif swiped and not spin.active:
                 (next_tab if swiped > 0 else previous_tab)()
                 result = "Next tab" if swiped > 0 else "Previous tab"
+            elif claude and not spin.active:
+                open_claude()
+                result = "Claude"
         except ActionError as error:
             result = str(error)
         if result:
@@ -97,7 +119,9 @@ def run(
 
         if hand:
             draw_hand(frame, hand)
-            if swipe.ready:
+            if three.progress:
+                draw_hold(frame, hand.points, three.progress)
+            elif swipe.ready:
                 draw_flick(frame, hand.points[INDEX_TIP], 1)
                 draw_flick(frame, hand.points[INDEX_TIP], -1)
             elif spin.pointing:

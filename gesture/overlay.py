@@ -47,6 +47,15 @@ def draw_spin(frame: np.ndarray, tip: np.ndarray, progress: float, active: bool)
         )
 
 
+def draw_hold(frame: np.ndarray, points: np.ndarray, progress: float) -> None:
+    """Fill a ring around the palm while a hand shape is being held."""
+    x, y = np.median(points[:, :2], axis=0).round().astype(int).tolist()
+    cv2.circle(frame, (x, y), 60, _RING_COLOR, 3, cv2.LINE_AA)
+    cv2.ellipse(
+        frame, (x, y), (60, 60), -90, 0, 360 * progress, _PROGRESS_COLOR, 10, cv2.LINE_AA
+    )
+
+
 def draw_status(frame: np.ndarray, text: str) -> None:
     font, scale = cv2.FONT_HERSHEY_SIMPLEX, 0.7
     (width, height), _ = cv2.getTextSize(text, font, scale, 1)

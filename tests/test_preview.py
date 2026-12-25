@@ -4,7 +4,7 @@ import pytest
 from gesture import __main__ as app
 from gesture import macos, overlay
 from gesture.memory import memory_mb
-from gesture.poses import INDEX, MIDDLE
+from gesture.poses import INDEX, MIDDLE, RING
 from gesture.tracking import Hand
 from hands import circle, make_hand, make_thumb
 
@@ -110,6 +110,13 @@ def test_swiping_two_fingers_switches_tabs(monkeypatch, distance, expected):
     path = [0] * 20 + there + there[::-1] + [0] * 20
     play(monkeypatch, [make_hand((x, 0), straight=(INDEX, MIDDLE)) for x in path])
     assert tabs == [expected]
+
+
+def test_holding_three_fingers_opens_claude(monkeypatch):
+    opened = []
+    monkeypatch.setattr(app, "open_claude", lambda: opened.append(True))
+    play(monkeypatch, [make_hand(straight=(INDEX, MIDDLE, RING))] * 40)
+    assert opened == [True]
 
 
 def test_stops_when_using_too_much_memory(monkeypatch):
