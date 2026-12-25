@@ -34,7 +34,7 @@ class HoldDetector:
         self.progress = 0.0  # share of the hold done, 0 when idle or already counted
         self._start: float | None = None
         self._matched_at = -math.inf
-        self._place = np.zeros(2)
+        self._pose = np.zeros((21, 2))  # where the hand was when the hold began
         self._counted = False
         self._releases = 0
 
@@ -53,10 +53,10 @@ class HoldDetector:
             return False
 
         self._matched_at = now
-        place = np.median(points[:, :2], axis=0)
-        moved = np.linalg.norm(place - self._place) > self._max_move * palm_size(points)
+        moves = np.linalg.norm(points[:, :2] - self._pose, axis=1)
+        moved = np.median(moves) > self._max_move * palm_size(points)
         if self._start is None or away > GRACE or moved:
-            self._start, self._place = now, place
+            self._start, self._pose = now, points[:, :2].copy()
         if self._counted:
             return False
         self.progress = min((now - self._start) / self.seconds, 1.0)
