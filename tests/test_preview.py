@@ -86,7 +86,7 @@ def test_spinning_a_finger_raises_the_volume(monkeypatch):
     monkeypatch.setattr(macos, "get_volume", lambda: levels[-1])
     monkeypatch.setattr(macos, "set_volume", levels.append)
     play(monkeypatch, [make_hand(offset) for offset in circle(3, 1)])
-    assert 0.55 < levels[-1] < 0.65
+    assert 0.57 < levels[-1] < 0.7
     assert levels == sorted(levels)
 
 

@@ -12,7 +12,7 @@ All the gestures below work. Settings, custom gestures, and a menu bar icon are 
 
 This shows your webcam with the tracked hand drawn on it. Point your index finger and
 circle it clockwise to raise the volume, or counterclockwise to lower it. The first
-circle or so starts the gesture, then each full circle is 6%. The ring around your fingertip
+circle or so starts the gesture, then each full circle is 8%. The ring around your fingertip
 appears when pointing is recognized, fills as you circle, and turns green once the
 spin is controlling the volume.
 
