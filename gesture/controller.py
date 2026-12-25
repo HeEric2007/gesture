@@ -11,6 +11,7 @@ from gesture.overlay import draw_flick, draw_hand, draw_hold, draw_spin
 from gesture.pinch import PinchDetector
 from gesture.poses import (
     INDEX_TIP,
+    MIDDLE,
     THUMB_TIP,
     is_closed_fist,
     is_opened,
@@ -18,6 +19,7 @@ from gesture.poses import (
     is_three_fingers,
 )
 from gesture.settings import Settings
+from gesture.snap import SnapDetector
 from gesture.spin import SpinDetector
 from gesture.tracking import Hand
 from gesture.volume import VolumeKnob
@@ -46,6 +48,7 @@ class Controller:
         self._spin = SpinDetector()
         self._flick = FlickDetector()
         self._pinch = PinchDetector()
+        self._snap = SnapDetector()
         self._three = HoldDetector(is_three_fingers, 0, is_closed_fist)
         self._fist = HoldDetector(is_closed_fist, 0, is_opened)
         self._peace = HoldDetector(is_peace_sign, 0, is_closed_fist)
@@ -68,6 +71,10 @@ class Controller:
         self.set_paused(False)
 
     def _forget(self) -> None:
+        self._snap.reset()
+        self._forget_others()
+
+    def _forget_others(self) -> None:
         for detector in (self._spin, self._flick, self._pinch, self._three, self._fist):
             detector.reset()
         self._knob.release()
@@ -82,6 +89,14 @@ class Controller:
         if self.paused:
             return None
 
+        if settings.snap != "none":
+            snapped = self._snap.update(None if self._busy else points, now)
+            if snapped:
+                return self._try(settings.snap)
+            if self._snap.active:  # a snapping hand also points, pinches and closes
+                self._forget_others()
+                return None
+
         dragged = settings.pinch != "none" and self._pinch.update(points, now)
         if self._pinch.active:
             points = None  # a pinch can look like a fist or a pointing finger
@@ -93,30 +108,45 @@ class Controller:
         three = settings.three != "none" and self._three.update(held, now)
         fist = settings.fist != "none" and self._fist.update(held, now)
 
+        if turned:
+            return self._try("volume", turned)
+        if self._spin.active:
+            return None
+        self._knob.release()
+        if flicked:
+            return self._try(SIDEWAYS[settings.flick][flicked])
+        if dragged:
+            return self._try(SIDEWAYS[settings.pinch][dragged])
+        if three:
+            return self._try(settings.three)
+        if fist:
+            return self._try(settings.fist)
+        return None
+
+    @property
+    def _busy(self) -> bool:
+        """Whether the hand is in the middle of a longer gesture."""
+        return self._spin.active or self._pinch.active
+
+    def _try(self, action: str, degrees: float = 0) -> str:
+        """Do the action and return what to tell the user."""
         try:
-            if turned:
-                return f"Volume {self._knob.turn(turned):.0%}"
-            if self._spin.active:
-                return None
-            self._knob.release()
-            if flicked:
-                return _perform(SIDEWAYS[settings.flick][flicked])
-            if dragged:
-                return _perform(SIDEWAYS[settings.pinch][dragged])
-            if three:
-                return _perform(settings.three)
-            if fist:
-                return _perform(settings.fist)
+            if action == "volume":
+                return f"Volume {self._knob.turn(degrees):.0%}"
+            perform: Callable[[], None] = getattr(macos, action)
+            perform()
+            return MESSAGES[action]
         except macos.ActionError as error:
             return str(error)
-        return None
 
     def draw(self, frame: np.ndarray, hand: Hand) -> None:
         """Draw the hand and the state of the gesture it is making."""
         draw_hand(frame, hand)
         holding = max(self._three.progress, self._fist.progress, self._peace.progress)
         index, thumb = hand.points[INDEX_TIP], hand.points[THUMB_TIP]
-        if holding and not self._spin.active:
+        if self._snap.active:
+            draw_spin(frame, hand.points[MIDDLE + 3], 1, self._snap.snapped)
+        elif holding and not self._spin.active:
             draw_hold(frame, hand.points, holding)
         elif self.paused or self._pinch.counted:
             pass  # nothing to do until the hand opens
@@ -127,9 +157,3 @@ class Controller:
             draw_spin(frame, index, self._spin.progress, self._spin.active)
         elif self._flick.side:
             draw_flick(frame, thumb, self._flick.side)
-
-
-def _perform(action: str) -> str:
-    perform: Callable[[], None] = getattr(macos, action)
-    perform()
-    return MESSAGES[action]

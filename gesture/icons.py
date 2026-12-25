@@ -18,6 +18,7 @@ _POSES = {  # fingers that are up, how far each leans, and the thumb's path
     "pinch": ({"middle": -4, "ring": -8, "little": -15}, [(34, 30), (22, 42), (19, 56)]),
     "three": ({"index": 9, "middle": 0, "ring": -9}, [(33, 34), (44, 41), (60, 40)]),
     "fist": ({}, [(33, 34), (42, 42), (56, 42)]),
+    "snap": ({"index": 14}, [(33, 34), (34, 50), (48, 63)]),
     "peace": ({"index": 15, "middle": -13}, [(33, 34), (44, 41), (60, 40)]),
 }
 _SHIFTS = {"flick": (6, 14), "fist": (-2, 14)}  # center the shapes without raised fingers
@@ -27,6 +28,7 @@ TINTS = {
     "pinch": "systemPurpleColor",
     "three": "systemOrangeColor",
     "fist": "systemGreenColor",
+    "snap": "systemTealColor",
     "peace": "systemIndigoColor",
 }
 
@@ -59,6 +61,10 @@ def _draw_hand(gesture: str, tint: AppKit.NSColor) -> None:
             _stroke([(x, 46), (x, 54)], _WIDTH)
     if gesture == "pinch":  # the index finger bends down to meet the thumb
         _stroke([(35, 48), (30, 66), (19, 62)], _WIDTH)
+    if gesture == "snap":  # sparks where the finger slips off the thumb
+        for degrees in (15, 50, 85):
+            x, y = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+            _stroke([(54 + 15 * x, 66 + 15 * y), (54 + 25 * x, 66 + 25 * y)], 5)
     # An outline in the tile's color separates the thumb from the palm.
     tint.set()
     _stroke(thumb, _WIDTH + 6)

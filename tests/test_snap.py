@@ -1,0 +1,53 @@
+import pytest
+
+from gesture.poses import INDEX, LITTLE, MIDDLE, RING
+from gesture.snap import SnapDetector
+from hands import FPS, make_hand, make_peace, make_pinch, make_snap, make_thumb
+
+READY, DOWN = make_snap(True), make_snap(False)
+
+
+def snaps(hands):
+    snap = SnapDetector()
+    return sum(snap.update(hand, frame / FPS) for frame, hand in enumerate(hands))
+
+
+def test_a_snap_counts_once():
+    assert snaps([READY] * 10 + [DOWN] * 20) == 1
+
+
+def test_a_blurred_snap_counts():
+    assert snaps([READY] * 10 + [None] * 3 + [DOWN] * 20) == 1
+
+
+def test_repeated_snaps_each_count():
+    assert snaps(([READY] * 10 + [DOWN] * 8) * 4) == 4
+
+
+def test_a_misread_frame_is_not_a_snap():
+    assert snaps([DOWN] * 10 + [READY] + [DOWN] * 10) == 0
+
+
+def test_letting_go_slowly_is_not_a_snap():
+    steps = [READY + (DOWN - READY) * step / 20 for step in range(21)]
+    assert snaps([READY] * 10 + steps + [DOWN] * 10) == 0
+
+
+OPEN = make_hand(straight=(INDEX, MIDDLE, RING, LITTLE))
+
+
+@pytest.mark.parametrize(
+    "hand",
+    [
+        make_hand(),
+        make_hand(straight=(INDEX, MIDDLE, RING)),
+        make_peace(),
+        make_pinch(),
+        make_pinch(others=()),
+        make_thumb(),
+        OPEN,
+    ],
+)
+def test_other_gestures_are_not_snaps(hand):
+    fist = make_thumb(tucked=True)
+    assert snaps(([hand] * 10 + [fist] * 10) * 2) == 0

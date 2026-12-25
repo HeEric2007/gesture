@@ -1,7 +1,6 @@
 """Install Gesture as a Mac app: uv run python -m gesture.install"""
 
 import argparse
-import hashlib
 import importlib.metadata
 import plistlib
 import shutil
@@ -19,6 +18,9 @@ from gesture.tracking import ensure_model
 APP = Path("/Applications/Gesture.app")
 RUNTIME = settings.PATH.with_name("runtime")  # where launcher.c looks for the code
 HERE = Path(__file__).resolve().parent
+# Change this only when the launcher, the app icon or INFO changes. It makes the app be built
+# again, after which macOS asks for the permissions again.
+BUILD = "4529feb9e087da6dfb0eef041c4ab34ebcb55f06cb5f618dd70c19693abddbd6"
 LAUNCHER = HERE / "launcher.c"
 INFO = {
     "CFBundleIdentifier": BUNDLE_ID,
@@ -84,14 +86,8 @@ def build_app(app: Path) -> None:
         "-framework", "CoreFoundation", LAUNCHER, "-o", contents / "MacOS" / "Gesture",
     )
     icons.save_app_icon(contents / "Resources" / "Gesture.icns")
-    (contents / "Info.plist").write_bytes(plistlib.dumps(INFO | {"GestureBuild": _build()}))
+    (contents / "Info.plist").write_bytes(plistlib.dumps(INFO | {"GestureBuild": BUILD}))
     _run("/usr/bin/codesign", "--force", "--sign", "-", app)
-
-
-def _build() -> str:
-    """Changes only when the app itself has to be built again."""
-    parts = LAUNCHER.read_bytes() + plistlib.dumps(INFO) + (HERE / "icons.py").read_bytes()
-    return hashlib.sha256(parts).hexdigest()
 
 
 def _installed_info(app: Path) -> dict:
@@ -106,7 +102,7 @@ def install_app(app: Path = APP) -> bool:
     info = _installed_info(app)
     if app.exists() and info.get("CFBundleIdentifier") != BUNDLE_ID:
         raise RuntimeError(f"{app} is a different app, so it was left alone.")
-    if info.get("GestureBuild") == _build():
+    if info.get("GestureBuild") == BUILD:
         return False
     with tempfile.TemporaryDirectory() as folder:
         fresh = Path(folder) / app.name

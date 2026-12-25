@@ -100,3 +100,12 @@ def test_everything_fits_in_the_window(calls):
         needed = popup.attributedTitle().size().width
         assert needed + 30 < popup.frame().size.width
     assert window.window.frame().size.height < 760
+
+    def labels(view):
+        for child in view.subviews():
+            if isinstance(child, AppKit.NSTextField):
+                yield child
+            yield from labels(child)
+
+    for label in labels(window.window.contentView()):
+        assert label.frame().size.width >= label.intrinsicContentSize().width, label.stringValue()

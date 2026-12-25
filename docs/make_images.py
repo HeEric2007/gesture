@@ -158,6 +158,14 @@ def draw_gestures() -> None:
         index=[(-0.42, -1.34), (-0.62, -1.32), (-0.74, -1.12)],
     )
     picture("see-pinch", pinch, arrows, "Next tab", center=(360, 330))
+    snap = hand(
+        {"index": -6}, thumb=[(-0.27, -0.2), (-0.46, -0.5), (-0.4, -0.86), (-0.24, -1.2)],
+    )
+    snap[9:13] = [(-0.05, -1.0), (0.02, -1.42), (-0.08, -1.5), (-0.17, -1.28)]
+    picture(
+        "see-snap", snap, lambda frame, p: overlay.draw_spin(frame, p[12], 1, True),
+        "Switch app",
+    )
     picture(
         "see-hold", hand({"index": -9, "middle": 0, "ring": 9}),
         lambda frame, p: overlay.draw_hold(frame, p, 0.7), "Claude",

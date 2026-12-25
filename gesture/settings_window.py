@@ -10,7 +10,7 @@ from gesture.settings import CHOICES, RANGES, Settings, save
 
 WIDTH = 500
 MARGIN = 24
-ROW_HEIGHT = 50
+ROW_HEIGHT = 46
 SAVE_DELAY = 0.4  # wait for a slider to settle before writing the file
 
 GESTURES = {
@@ -19,6 +19,7 @@ GESTURES = {
     "pinch": ("Pinch and drag", "Pinch, drag sideways, then let go"),
     "three": ("Three fingers", "Hold up three fingers"),
     "fist": ("Fist", "Hold a fist with your thumb tucked in"),
+    "snap": ("Snap", "Snap your fingers at the camera"),
     "peace": ("Peace sign", "Hold two fingers spread apart"),
 }
 SLIDERS = {

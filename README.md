@@ -18,6 +18,7 @@ affiliated with BMW.
 | <img src="docs/images/pinch.png" width="44" alt=""> | **Pinch and drag** right or left, then let go | Next or previous tab |
 | <img src="docs/images/three.png" width="44" alt=""> | Hold up **three fingers** | Open Claude in Google Chrome |
 | <img src="docs/images/fist.png" width="44" alt=""> | Hold a **fist** with your thumb tucked in | Play or pause |
+| <img src="docs/images/snap.png" width="44" alt=""> | **Snap** your fingers | Switch to the last app you used, like Command-Tab |
 | <img src="docs/images/peace.png" width="44" alt=""> | Hold a **peace sign** with your fingers spread | Pause or resume gestures |
 
 You can change what each one does in the settings.
@@ -68,7 +69,7 @@ by itself when you log in, turn on **Open at login** in the settings.
 
 **Tips**
 
-- Sit facing a light, with your whole hand in view.
+- Sit facing a light, with your whole hand in view. Too close, and the camera cuts it off.
 - Open your fingers after each drag. One pinch switches one tab.
 - Tabs switch in the app you are using, so click your browser first.
 - If a gesture does not work, choose **Show Camera** to see what Gesture sees.
@@ -90,6 +91,7 @@ away makes no difference.
 | <img src="docs/images/see-circle.png" width="300" alt="A pointing hand with a green ring around the fingertip"> | **Circle:** it fits a circle to the path of your fingertip. The ring fills as you start and turns green once you control the volume. |
 | <img src="docs/images/see-flick.png" width="300" alt="A fist with the thumb out and an arrow"> | **Flick:** an arrow shows which way your thumb points. Only a quick move that way counts, so bringing your hand back does nothing. |
 | <img src="docs/images/see-pinch.png" width="300" alt="A pinching hand with arrows on both sides"> | **Pinch and drag:** the drag starts when your fingertips touch and ends when they part, so moving your open hand never counts. |
+| <img src="docs/images/see-snap.png" width="300" alt="A hand about to snap, with a ring around the middle fingertip"> | **Snap:** your thumb and middle finger press together, then the middle finger shoots down to your palm in less than a fifth of a second. It is seen, not heard, so there is no microphone. |
 | <img src="docs/images/see-hold.png" width="300" alt="Three raised fingers with a ring filling up"> | **Held shapes:** the ring fills while you hold still. Holding for a moment keeps passing hand shapes from doing anything. |
 
 **4. Your Mac does the rest.** Gesture sets the volume directly, and presses the same play,

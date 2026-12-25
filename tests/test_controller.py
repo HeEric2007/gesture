@@ -4,12 +4,13 @@ from gesture import macos
 from gesture.controller import Controller
 from gesture.poses import INDEX, MIDDLE, RING
 from gesture.settings import Settings
-from hands import FPS, circle, make_hand, make_peace, make_pinch, make_thumb
+from hands import FPS, circle, make_hand, make_peace, make_pinch, make_snap, make_thumb
 
 FIST = [make_thumb(tucked=True)] * 20
 THREE = [make_hand(straight=(INDEX, MIDDLE, RING))] * 20
 PEACE = [make_peace()] * 30
 OTHER = [make_hand()] * 20
+SNAP = [make_snap(True)] * 10 + [make_snap(False)] * 10
 
 
 @pytest.fixture(autouse=True)
@@ -103,6 +104,16 @@ def test_two_fingers_together_do_not_pause(monkeypatch, angle):
     assert pressed == [True]
 
 
+def test_snapping_switches_apps_and_nothing_else(done):
+    assert play(SNAP + FIST[:10] + SNAP) == ["Switch app"] * 2
+    assert done == ["switch_app"] * 2
+
+
+def test_other_gestures_work_soon_after_a_snap(done):
+    play(SNAP + OTHER + FIST)
+    assert done == ["switch_app", "play_pause"]
+
+
 def test_gestures_can_be_given_other_actions(done):
     play(FIST + OTHER + THREE, Settings(fist="next_tab", three="play_pause"))
     assert done == ["next_tab", "play_pause"]
@@ -123,6 +134,7 @@ def test_sideways_gestures_can_be_swapped(done):
         ("three", THREE),
         ("fist", FIST),
         ("peace", PEACE),
+        ("snap", SNAP),
     ],
 )
 def test_each_gesture_can_be_turned_off(done, name, hands):

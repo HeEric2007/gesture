@@ -26,6 +26,7 @@ CHOICES = {
     "pinch": _SIDEWAYS,
     "three": _ONCE,
     "fist": _ONCE,
+    "snap": _ONCE,
     "peace": {"pause": "Pause or resume"} | _NOTHING,
 }
 RANGES = {"volume_per_circle": (0.02, 0.2), "hold_seconds": (0.2, 1.5)}
@@ -38,6 +39,7 @@ class Settings:
     pinch: str = "tabs"
     three: str = "open_claude"
     fist: str = "play_pause"
+    snap: str = "switch_app"
     peace: str = "pause"
     volume_per_circle: float = 0.08  # natural spins are two or three circles a second
     hold_seconds: float = 0.4

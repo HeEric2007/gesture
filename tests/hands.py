@@ -47,6 +47,16 @@ def make_pinch(x=0.0, y=0.0, gap=0.05, others=(MIDDLE, RING, LITTLE)):
     return points
 
 
+def make_snap(is_ready: bool):
+    """The hand just before (ready) or after the middle finger slips off the thumb."""
+    points = make_hand(straight=(INDEX, MIDDLE) if is_ready else (INDEX,))
+    if is_ready:
+        points[4] = points[12] + (0.1 * PALM, 0.1 * PALM, 0)
+    else:
+        points[4] = points[0] + np.array((-0.3, -1.45, 0)) * PALM
+    return points
+
+
 def circle(seconds, turns_per_second, radius=0.4):
     for frame in range(int(seconds * FPS)):
         angle = 2 * math.pi * turns_per_second * frame / FPS
