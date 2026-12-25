@@ -1,57 +1,115 @@
 # Gesture
 
-Control macOS with webcam hand gestures. Everything runs locally.
-Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
+Control your Mac with hand gestures, using only its webcam. Change the volume, skip
+songs, switch tabs and more without touching anything.
 
-## Status
+**Inspired by [BMW iDrive 7](https://en.wikipedia.org/wiki/IDrive) gesture control**, where
+you circle a finger in the air to turn up the music. This is a personal project and is not
+affiliated with BMW.
 
-All the gestures below work. Settings, custom gestures, and a menu bar icon are next.
-
-    uv sync
-    uv run python -m gesture
-
-This shows your webcam with the tracked hand drawn on it. Point your index finger and
-circle it clockwise to raise the volume, or counterclockwise to lower it. The first
-circle or so starts the gesture, then each full circle is 8%. The ring around your fingertip
-appears when pointing is recognized, fills as you circle, and turns green once the
-spin is controlling the volume.
-
-To skip songs, make a fist with your thumb pointing right for the next song or left for
-the previous one. When an arrow appears, flick your hand quickly the way it points.
-Bringing your hand back does not count as another flick.
-
-To switch tabs, pinch your thumb and index finger together. When arrows appear on both
-sides, drag right for the next tab or left for the previous one, then open your fingers.
-Each pinch switches one tab. This works in whichever app is in front, so click your
-browser first.
-
-Holding a hand shape still fills a ring around your palm, and the action happens when the
-ring is full. While paused, every gesture except the peace sign is ignored.
-
-Press q or Esc in the video window to quit.
-The first run downloads the hand tracking model (8 MB). After that no internet is
-needed, and camera images never leave your Mac.
-
-If a gesture is unreliable, add `--record` to save your hand's joint positions (never
-video) to `recordings/`, which is not committed to Git.
-
-To check that Python can control macOS:
-
-    uv run python -m gesture.check
-
-## Permissions
-
-In System Settings > Privacy & Security, allow the app you run this from
-(Terminal, VS Code, ...) under Camera, and under Accessibility for keyboard and
-media keys. Quit and reopen that app afterwards.
+<p align="center"><img src="docs/images/settings.png" width="420" alt="The settings window, where each gesture can be given an action"></p>
 
 ## Gestures
 
-| Gesture | Action |
+| | Gesture | What it does |
+|---|---|---|
+| <img src="docs/images/spin.png" width="44" alt=""> | **Circle** your index finger clockwise or counterclockwise | Volume up or down |
+| <img src="docs/images/flick.png" width="44" alt=""> | **Flick** a fist the way its thumb points, right or left | Next or previous song |
+| <img src="docs/images/pinch.png" width="44" alt=""> | **Pinch and drag** right or left, then let go | Next or previous tab |
+| <img src="docs/images/three.png" width="44" alt=""> | Hold up **three fingers** | Open Claude in Google Chrome |
+| <img src="docs/images/fist.png" width="44" alt=""> | Hold a **fist** with your thumb tucked in | Play or pause |
+| <img src="docs/images/peace.png" width="44" alt=""> | Hold a **peace sign** with your fingers spread | Pause or resume gestures |
+
+You can change what each one does in the settings.
+
+## Install
+
+You need a Mac with a webcam and [uv](https://docs.astral.sh/uv/getting-started/installation/),
+which installs Python and everything else for you. Gesture was built and tested on an M1
+MacBook Pro with macOS 26.
+
+```
+git clone https://github.com/HeEric2007/gesture.git
+cd gesture
+uv run python -m gesture
+```
+
+The first start downloads the hand tracking model (8 MB). After that, Gesture works without
+internet.
+
+### Permissions
+
+macOS asks for two permissions. Give them to the app you start Gesture from, such as
+Terminal, in **System Settings > Privacy & Security**:
+
+- **Camera**, to see your hand.
+- **Accessibility**, to press the song and tab keys for you.
+
+Then quit that app completely and open it again.
+
+## Use
+
+Gesture lives in the menu bar. The icon shows what it is doing:
+
+| Icon | Meaning |
 |---|---|
-| Point and circle your index finger clockwise / counterclockwise | Volume up / down |
-| Fist with thumb pointing right / left, flick that way | Next / previous song |
-| Pinch thumb and index finger, drag right / left | Next / previous tab |
-| Three fingers up, hold | Open Claude in Google Chrome |
-| Fist with thumb tucked in, hold | Play / pause |
-| Peace sign (fingers spread), hold | Pause / resume tracking |
+| <img src="docs/images/menubar-on.png" height="26" alt="Filled hand, green dot"> | On |
+| <img src="docs/images/menubar-action.png" height="26" alt="Filled hand, green dot, Next song"> | A gesture just did something |
+| <img src="docs/images/menubar-paused.png" height="26" alt="Outlined hand, orange dot"> | Paused: only the peace sign works |
+| <img src="docs/images/menubar-off.png" height="26" alt="Crossed-out hand"> | Off: the camera is off too |
+| <img src="docs/images/menubar-problem.png" height="26" alt="Crossed-out hand, red dot"> | Stopped by a problem: choose **What Happened…** |
+
+Click it to turn Gesture off, pause it, open the settings, or see the camera. Gesture runs
+until you quit it or close the Terminal window you started it from.
+
+**Tips**
+
+- Sit facing a light, with your whole hand in view.
+- Open your fingers after each drag. One pinch switches one tab.
+- Tabs switch in the app you are using, so click your browser first.
+- If a gesture does not work, choose **Show Camera** to see what Gesture sees.
+
+## How it works
+
+**1. The camera takes about 30 pictures a second.** Each one is mirrored, so moving your hand
+right moves it right on screen.
+
+**2. Gesture finds your hand.** Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
+marks 21 points on it: the wrist, and four for each finger.
+
+**3. The points become a gesture.** Gesture looks at which fingers are straight, how they move,
+and how fast. It measures in palm lengths instead of pixels, so sitting closer or further
+away makes no difference.
+
+| What the camera window shows | How Gesture recognizes it |
+|---|---|
+| <img src="docs/images/see-circle.png" width="300" alt="A pointing hand with a green ring around the fingertip"> | **Circle:** it fits a circle to the path of your fingertip. The ring fills as you start and turns green once you control the volume. |
+| <img src="docs/images/see-flick.png" width="300" alt="A fist with the thumb out and an arrow"> | **Flick:** an arrow shows which way your thumb points. Only a quick move that way counts, so bringing your hand back does nothing. |
+| <img src="docs/images/see-pinch.png" width="300" alt="A pinching hand with arrows on both sides"> | **Pinch and drag:** the drag starts when your fingertips touch and ends when they part, so moving your open hand never counts. |
+| <img src="docs/images/see-hold.png" width="300" alt="Three raised fingers with a ring filling up"> | **Held shapes:** the ring fills while you hold still. Holding for a moment keeps passing hand shapes from doing anything. |
+
+**4. Your Mac does the rest.** Gesture sets the volume directly, and presses the same play,
+song and tab keys you would.
+
+A hand is often blurred or misread for a moment, so Gesture never trusts a single picture. It
+compares several in a row before it acts.
+
+## Privacy
+
+Everything happens on your Mac. Camera pictures are never saved or sent anywhere. Turning
+Gesture off turns the camera off.
+
+## For developers
+
+```
+uv run pytest                          # run the tests
+uv run python -m gesture --camera 1    # use another camera
+uv run python -m gesture --record      # save hand positions for tuning
+uv run python -m gesture.check         # check that Python can control macOS
+uv run python docs/make_images.py      # redraw the pictures above
+```
+
+`--record` saves the 21 points of each picture, never the picture itself, to `recordings/`
+when you quit. Git ignores that folder, and you can delete it at any time.
+
+Settings are kept in `~/Library/Application Support/Gesture/settings.json`.
