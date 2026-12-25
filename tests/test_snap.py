@@ -1,10 +1,11 @@
 import pytest
 
-from gesture.poses import INDEX, LITTLE, MIDDLE, RING
+from gesture.poses import INDEX, LITTLE, MIDDLE, RING, straightness
 from gesture.snap import SnapDetector
 from hands import FPS, PALM, make_hand, make_peace, make_pinch, make_snap, make_thumb
 
 READY, DOWN = make_snap(True), make_snap(False)
+OPEN = make_hand(straight=(INDEX, MIDDLE, RING, LITTLE))
 
 
 def snaps(hands):
@@ -28,6 +29,18 @@ def test_a_misread_frame_is_not_a_snap():
     assert snaps([DOWN] * 10 + [READY] + [DOWN] * 10) == 0
 
 
+def test_one_misread_frame_just_before_a_snap_is_ignored():
+    assert snaps([READY] * 10 + [OPEN] + [DOWN] * 20) == 1
+
+
+def test_the_index_finger_may_bend_too():
+    down = DOWN.copy()
+    down[7] = down[6] + (0.2 * PALM, -0.05 * PALM, 0)
+    down[8] = down[7] + (0.15 * PALM, 0, 0)
+    assert straightness(down, INDEX) < 0.3
+    assert snaps([READY] * 10 + [down] * 20) == 1
+
+
 def test_scattered_misread_frames_are_not_a_snap():
     assert snaps([READY, DOWN, DOWN] * 10) == 0
 
@@ -48,9 +61,6 @@ def test_a_thumb_that_stays_on_the_finger_is_not_a_snap():
 def test_letting_go_slowly_is_not_a_snap():
     steps = [READY + (DOWN - READY) * step / 20 for step in range(21)]
     assert snaps([READY] * 10 + steps + [DOWN] * 10) == 0
-
-
-OPEN = make_hand(straight=(INDEX, MIDDLE, RING, LITTLE))
 
 
 @pytest.mark.parametrize(
