@@ -7,8 +7,8 @@ import time
 import cv2
 
 from gesture.macos import ActionError
-from gesture.overlay import draw_hand, draw_message, draw_status
-from gesture.spin import SpinDetector
+from gesture.overlay import draw_hand, draw_message, draw_spin, draw_status
+from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
 from gesture.volume import VolumeKnob
 
@@ -63,6 +63,8 @@ def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
 
         if hand:
             draw_hand(frame, hand)
+            if spin.pointing:
+                draw_spin(frame, hand.points[INDEX_TIP], spin.progress, spin.active)
         if start < message_until:
             draw_message(frame, message)
         found = f"{hand.side} hand" if hand else "No hand"

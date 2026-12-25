@@ -15,6 +15,9 @@ BONES = [
 ]
 _BONE_COLOR = (235, 235, 235)
 _JOINT_COLOR = (255, 140, 40)
+_RING_COLOR = (150, 150, 150)
+_PROGRESS_COLOR = (0, 200, 255)
+_ACTIVE_COLOR = (90, 220, 60)
 
 
 def draw_hand(frame: np.ndarray, hand: Hand) -> None:
@@ -23,6 +26,18 @@ def draw_hand(frame: np.ndarray, hand: Hand) -> None:
         cv2.line(frame, points[start], points[end], _BONE_COLOR, 2, cv2.LINE_AA)
     for point in points:
         cv2.circle(frame, point, 5, _JOINT_COLOR, -1, cv2.LINE_AA)
+
+
+def draw_spin(frame: np.ndarray, tip: np.ndarray, progress: float, active: bool) -> None:
+    """Ring the fingertip, filling in the direction of the spin until it starts."""
+    center = (round(tip[0]), round(tip[1]))
+    cv2.circle(frame, center, 38, _RING_COLOR, 3, cv2.LINE_AA)
+    if active:
+        cv2.circle(frame, center, 38, _ACTIVE_COLOR, 8, cv2.LINE_AA)
+    elif progress:
+        cv2.ellipse(
+            frame, center, (38, 38), -90, 0, 360 * progress, _PROGRESS_COLOR, 8, cv2.LINE_AA
+        )
 
 
 def draw_status(frame: np.ndarray, text: str) -> None:

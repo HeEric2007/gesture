@@ -12,7 +12,9 @@ Step 3 of 5: hand tracking and the volume gesture work. The rest are next.
 
 This shows your webcam with the tracked hand drawn on it. Point your index finger and
 circle it clockwise to raise the volume, or counterclockwise to lower it. The first
-circle starts the gesture, then each full circle is 15%. Press q or Esc to quit.
+circle starts the gesture, then each full circle is 15%. The ring around your fingertip
+appears when pointing is recognized, fills as you circle, and turns green once the
+spin is controlling the volume. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 

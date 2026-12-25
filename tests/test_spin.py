@@ -84,3 +84,28 @@ def test_filter_steadies_a_still_hand():
     smooth = OneEuroFilter()
     out = np.array([smooth(value, i / FPS) for i, value in enumerate(noisy)])
     assert out[30:].std() < 0.7 * noisy[30:].std()
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_progress_fills_before_the_spin_starts(direction):
+    spin = SpinDetector()
+    seen = []
+    for frame, offset in enumerate(circle(3, direction)):
+        spin.update(make_hand(offset), frame / FPS)
+        assert spin.pointing
+        if not spin.active:
+            seen.append(spin.progress * direction)
+    assert spin.active
+    assert seen[0] == 0
+    assert any(0.4 < value < 0.6 for value in seen)
+    assert seen[-1] > 0.85
+
+
+def test_opening_the_hand_clears_the_ring():
+    spin = SpinDetector()
+    for frame, offset in enumerate(circle(1, 1)):
+        spin.update(make_hand(offset), frame / FPS)
+    for frame in range(30, 45):
+        spin.update(make_hand(straight=(INDEX, MIDDLE, RING, LITTLE)), frame / FPS)
+    assert not spin.pointing
+    assert spin.progress == 0

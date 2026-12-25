@@ -33,6 +33,7 @@ class SpinDetector:
 
     def reset(self) -> None:
         self.active = False
+        self.pointing = False
         self._filter = OneEuroFilter()
         self._raw: np.ndarray | None = None
         self._path = np.zeros(2)
@@ -46,12 +47,19 @@ class SpinDetector:
         self._turns: deque[tuple[float, float]] = deque()
         self._moved_at = -math.inf
 
+    @property
+    def progress(self) -> float:
+        """How close the spin is to starting, from 0 to 1; negative if counterclockwise."""
+        net = sum(turn for _, turn in self._turns)
+        return max(-1.0, min(1.0, net / START_TURN))
+
     def update(self, points: np.ndarray | None, now: float) -> float:
         """Return the degrees turned since the last frame; clockwise is positive."""
         if points is None or not is_pointing(points):
             if now - self._pointing_at > POSE_GRACE:
                 self.reset()
             return 0.0
+        self.pointing = True
         self._pointing_at = now
 
         # Scale each movement, not the position, so palm jitter adds no movement.
