@@ -25,32 +25,99 @@ You can change what each one does in the settings.
 
 ## Install
 
-You need a Mac with a webcam and [uv](https://docs.astral.sh/uv/getting-started/installation/),
-which installs Python and everything else for you. Gesture was built and tested on an M1
-MacBook Pro with macOS 26.
+**You need:**
+
+- A Mac with Apple silicon (M1 or newer). The hand tracker does not support Intel Macs.
+- macOS 13 or newer. Gesture was built and tested on an M1 MacBook Pro with macOS 26.
+- A webcam, about 300 MB of free space, and internet while installing.
+
+You do not need to know how to code. You paste a few commands into Terminal once, and after
+that Gesture opens like any other app.
+
+### 1. Open Terminal
+
+Press **Command-Space**, type `Terminal` and press Return. Paste each command below and press
+Return, waiting for one to finish before starting the next.
+
+### 2. Get Apple's Command Line Tools
 
 ```
-git clone https://github.com/HeEric2007/gesture.git
-cd gesture
+xcode-select --install
+```
+
+Click **Install** in the window that appears and wait for it to finish. If it says the tools
+are already installed, go on to the next step.
+
+### 3. Get uv
+
+[uv](https://docs.astral.sh/uv/) downloads Python and everything else Gesture needs.
+
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then **close Terminal and open it again**, so it can find uv. If you use Homebrew, you can run
+`brew install uv` instead.
+
+### 4. Install Gesture
+
+```
+git clone https://github.com/HeEric2007/gesture.git ~/gesture
+cd ~/gesture
 uv run python -m gesture.install
 ```
 
-Then open **Gesture** from Applications or Spotlight, like any other app. The first start
-takes a little longer.
+It is done when you see `Installed /Applications/Gesture.app`.
 
-Installing downloads everything Gesture needs. After that, it works without internet. To
-update, quit Gesture, run `git pull` and install it again. To remove it, add `--remove` to the
-install command.
+### 5. Open it and allow two permissions
 
-### Permissions
+Open **Gesture** from Applications or Spotlight. The first start takes a little longer. A hand
+appears in the menu bar at the top right of your screen.
 
 macOS asks for two permissions. Allow both for Gesture in **System Settings > Privacy &
 Security**:
 
-- **Camera**, to see your hand.
-- **Accessibility**, to press the song and tab keys for you.
+| Permission | Why Gesture needs it |
+|---|---|
+| **Camera** | To see your hand |
+| **Accessibility** | To press the song and tab keys for you |
 
-Then quit Gesture from its menu and open it again.
+Then click the hand, choose **Quit Gesture**, and open it again.
+
+### 6. Try it
+
+Click the hand and choose **Show Camera**. Hold your whole hand in view, point your index finger
+up and draw circles in the air. The volume should change.
+
+### If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| `uv: command not found` | Close Terminal, open it again and repeat step 4 |
+| `destination path already exists` | You already downloaded it, so skip the `git clone` line |
+| `Quit Gesture from its menu bar icon first` | Click the hand, choose **Quit Gesture** and try again |
+| The volume works, but songs and tabs do not | Turn on Gesture under **Accessibility**, then quit and reopen it |
+| There is no camera picture | Turn on Gesture under **Camera**, then quit and reopen it |
+
+### Update or remove
+
+Quit Gesture first. To update:
+
+```
+cd ~/gesture
+git pull
+uv run python -m gesture.install
+```
+
+To remove the app:
+
+```
+cd ~/gesture
+uv run python -m gesture.install --remove
+```
+
+Your settings are kept in case you come back. You can then delete the `gesture` folder in your
+home folder.
 
 ## Use
 
