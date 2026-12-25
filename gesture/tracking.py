@@ -40,25 +40,21 @@ def ensure_model(path: Path = MODEL_PATH) -> Path:
 
 
 class HandTracker:
-    """Tracks one hand, on the GPU when possible."""
+    """Tracks one hand on the CPU.
 
-    def __init__(self, model: Path | None = None, use_gpu: bool = True) -> None:
-        model = model or ensure_model()
-        self.device = "GPU" if use_gpu else "CPU"
-        try:
-            self._landmarker = self._create(model)
-        except (RuntimeError, ValueError, NotImplementedError) as error:
-            if not use_gpu:
-                raise
-            print(f"GPU tracking is unavailable, using the CPU instead: {error}")
-            self.device = "CPU"
-            self._landmarker = self._create(model)
+    MediaPipe 1.5 can also use the GPU, but on macOS it never frees the frames it is
+    given, which uses up all memory within minutes.
+    """
+
+    def __init__(self, model: Path | None = None) -> None:
+        self._landmarker = self._create(model or ensure_model())
         self._last_ms = -1
 
     def _create(self, model: Path) -> vision.HandLandmarker:
-        delegate = getattr(BaseOptions.Delegate, self.device)
         options = vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model), delegate=delegate),
+            base_options=BaseOptions(
+                model_asset_path=str(model), delegate=BaseOptions.Delegate.CPU
+            ),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=1,
         )
@@ -68,12 +64,8 @@ class HandTracker:
         """Find the hand in a mirrored BGR frame captured at the given time."""
         # MediaPipe requires every timestamp to be later than the one before.
         self._last_ms = max(self._last_ms + 1, int(seconds * 1000))
-        if self.device == "GPU":  # GPUs work with four-channel images
-            pixels = cv2.cvtColor(frame, cv2.COLOR_BGR2RGBA)
-            image = mp.Image(image_format=mp.ImageFormat.SRGBA, data=pixels)
-        else:
-            pixels = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=pixels)
+        pixels = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=pixels)
         result = self._landmarker.detect_for_video(image, self._last_ms)
         if not result.hand_landmarks:
             return None

@@ -46,8 +46,6 @@ def test_spinning_a_finger_raises_the_volume(monkeypatch):
             return True, np.zeros((720, 1280, 3), np.uint8)
 
     class Tracker:
-        device = "GPU"
-
         def find(self, frame, seconds):
             return Hand(make_hand(path[now["frame"]]), "Right")
 

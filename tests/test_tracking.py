@@ -62,13 +62,3 @@ def test_times_always_increase(monkeypatch, tmp_path):
     for seconds in (1.0, 1.0, 1.0002, 2.0):
         assert tracker.find(frame, seconds) is None
     assert fake.times == [1000, 1001, 1002, 2000]
-
-
-def test_falls_back_to_cpu(monkeypatch, tmp_path):
-    def create(self, model):
-        if self.device == "GPU":
-            raise RuntimeError("no GPU")
-        return FakeLandmarker([])
-
-    monkeypatch.setattr(tracking.HandTracker, "_create", create)
-    assert tracking.HandTracker(tmp_path / "unused").device == "CPU"

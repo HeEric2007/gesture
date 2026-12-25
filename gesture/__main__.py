@@ -75,7 +75,7 @@ def run(
         found = f"{hand.side} hand" if hand else "No hand"
         fps = rate.tick(time.monotonic())
         draw_status(
-            frame, f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms ({tracker.device})   {found}"
+            frame, f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms   {found}"
         )
         cv2.imshow(WINDOW, frame)
 
@@ -88,14 +88,13 @@ def run(
 def main() -> int:
     parser = argparse.ArgumentParser(prog="gesture", description=__doc__)
     parser.add_argument("--camera", type=int, default=0, help="camera number (default: 0)")
-    parser.add_argument("--cpu", action="store_true", help="track on the CPU, using less memory")
     parser.add_argument(
         "--record", action="store_true", help="save joint positions (never video) for tuning"
     )
     args = parser.parse_args()
     recorder = Recorder() if args.record else None
 
-    with HandTracker(use_gpu=not args.cpu) as tracker:
+    with HandTracker() as tracker:
         camera = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
         try:
             camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
