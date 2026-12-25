@@ -50,10 +50,10 @@ def is_two_fingers(points: np.ndarray) -> bool:
     return out > 0.6 and curled < 0.4
 
 
-def is_index_folded(points: np.ndarray) -> bool:
-    """The index fingertip is down by the palm, as in a fist."""
-    reach = np.linalg.norm(points[INDEX_TIP, :2] - points[0, :2])
-    return bool(reach < 1.15 * palm_size(points))
+def fingertip_reach(points: np.ndarray) -> np.ndarray:
+    """How far each fingertip is from the wrist, from index to little finger."""
+    tips = points[[INDEX + 3, MIDDLE + 3, RING + 3, LITTLE + 3], :2]
+    return np.linalg.norm(tips - points[0, :2], axis=1) / palm_size(points)
 
 
 def is_three_fingers(points: np.ndarray) -> bool:

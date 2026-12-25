@@ -108,6 +108,7 @@ def run(
         dragged = pinch.update(points, start)
         if pinch.active:
             points = None  # a pinch can look like a fist or a pointing finger
+            flick.reset()  # or like a hand that vanished during a flick
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
         claude = three.update(points, start)

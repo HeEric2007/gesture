@@ -1,7 +1,7 @@
 import pytest
 
 from gesture.pinch import PinchDetector
-from hands import FPS, make_pinch, make_thumb
+from hands import FPS, PALM, make_pinch, make_thumb
 
 STILL = [make_pinch()] * 6
 
@@ -19,6 +19,13 @@ def drag(end, gap=0.05, steps=10):
 @pytest.mark.parametrize("direction", [1, -1])
 def test_a_drag_counts_once(direction):
     assert drags(STILL + drag(2 * direction)) == [direction]
+
+
+def test_the_other_fingers_can_be_curled():
+    hands = [make_pinch(x / 10, others=()) for x in [0] * 6 + list(range(11))]
+    for hand in hands:  # curled a little deeper than the simulated fist
+        hand[[12, 16, 20], 1] += 0.2 * PALM
+    assert drags(hands) == [1]
 
 
 @pytest.mark.parametrize("direction", [1, -1])
@@ -57,3 +64,16 @@ def test_moving_a_fist_does_not_count():
 
 def test_a_pinch_must_be_seen_starting():
     assert drags([make_pinch()] + [None] * 6 + [make_pinch(1)] * 2) == []
+
+
+def test_a_wobble_during_a_drag_does_not_count_twice():
+    path = STILL + drag(2, steps=20)
+    for frame in range(16, 21):
+        path[frame][4, 0] -= 0.6 * PALM
+    assert drags(path) == [1]
+
+
+def test_quickly_reopening_allows_the_other_direction():
+    there = drag(1)
+    opened = [make_pinch(1, gap=0.4)] * 3
+    assert drags(STILL + there + opened + [make_pinch(1)] * 4 + there[::-1]) == [1, -1]

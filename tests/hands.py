@@ -36,9 +36,9 @@ def make_peace(angle=25):
     return points
 
 
-def make_pinch(x=0.0, y=0.0, gap=0.05):
-    """Thumb and index fingertips this far apart, with the other fingers up."""
-    points = make_hand(straight=(MIDDLE, RING, LITTLE))
+def make_pinch(x=0.0, y=0.0, gap=0.05, others=(MIDDLE, RING, LITTLE)):
+    """Thumb and index fingertips this far apart, with the given other fingers up."""
+    points = make_hand(straight=others)
     wrist = points[0].copy()
     points[6:9] = wrist + np.array([(-0.4, -1.4, 0), (-0.5, -1.5, 0), (-0.6, -1.35, 0)]) * PALM
     points[4] = points[8] + (-gap * PALM, 0, 0)
