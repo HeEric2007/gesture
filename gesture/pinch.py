@@ -33,6 +33,7 @@ class PinchDetector:
     def reset(self) -> None:
         self._end()
         self._seen_at = -math.inf
+        self._touched: np.ndarray | None = None  # where the fingertips met
         self._last = 0  # direction of the last drag, until the hand comes back
         self._furthest = 0.0
 
@@ -57,6 +58,10 @@ class PinchDetector:
         self._follow_back(float(place[0]), size)
 
         gap = np.linalg.norm(points[THUMB_TIP, :2] - points[INDEX_TIP, :2]) / palm_size(points)
+        if gap > CLOSE or hidden > END_TIME:
+            self._touched = None
+        if gap < CLOSE and self._touched is None:
+            self._touched = place
         if not self._is_pinched(points, gap):
             allowed = REOPEN_TIME if self.counted else END_TIME
             # Time out of sight is not time with the fingers apart.
@@ -67,7 +72,9 @@ class PinchDetector:
             self._since = None  # a pinch must be seen starting
         self._pinched_at = now
         if self._since is None:
-            self._since, self._start = now, place
+            # The other fingers may curl late, so measure from where the tips first met.
+            self._since = now
+            self._start = place if self._touched is None else self._touched
         if now - self._since < START_TIME:
             return 0
         self.active = True

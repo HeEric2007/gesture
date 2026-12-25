@@ -1,6 +1,7 @@
 import pytest
 
 from gesture.pinch import PinchDetector
+from gesture.poses import MIDDLE, RING
 from hands import FPS, PALM, make_pinch, make_thumb
 
 STILL = [make_pinch()] * 6
@@ -77,3 +78,9 @@ def test_quickly_reopening_allows_the_other_direction():
     there = drag(1)
     opened = [make_pinch(1, gap=0.4)] * 3
     assert drags(STILL + there + opened + [make_pinch(1)] * 4 + there[::-1]) == [1, -1]
+
+
+def test_a_drag_counts_even_if_the_pinch_shape_forms_late():
+    fingers = (MIDDLE, RING)  # the little finger is still down, so not a clear pinch
+    path = [make_pinch(step / 10, others=fingers) for step in range(9)] + [make_pinch(0.9)] * 6
+    assert drags(path) == [1]
