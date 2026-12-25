@@ -27,7 +27,7 @@ from gesture.overlay import (
     draw_status,
 )
 from gesture.pinch import PinchDetector
-from gesture.poses import is_closed_fist, is_peace_sign, is_three_fingers
+from gesture.poses import is_closed_fist, is_opened, is_peace_sign, is_three_fingers
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
@@ -69,8 +69,8 @@ def run(
     knob = VolumeKnob()
     flick = FlickDetector()
     pinch = PinchDetector()
-    three = HoldDetector(is_three_fingers, HOLD_SECONDS)
-    fist = HoldDetector(is_closed_fist, HOLD_SECONDS)
+    three = HoldDetector(is_three_fingers, HOLD_SECONDS, is_closed_fist)
+    fist = HoldDetector(is_closed_fist, HOLD_SECONDS, is_opened)
     peace = HoldDetector(is_peace_sign, PAUSE_SECONDS)
     paused = False
     message, message_until = "", 0.0
@@ -111,8 +111,10 @@ def run(
             flick.reset()  # or like a hand that vanished during a flick
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
-        claude = three.update(points, start)
-        played = fist.update(points, start)
+        # A spin must end first, or it would use up the hold.
+        held = None if spin.active else points
+        claude = three.update(held, start)
+        played = fist.update(held, start)
         if not spin.active:
             knob.release()
         result = None
@@ -125,10 +127,10 @@ def run(
             elif dragged and not spin.active:
                 (next_tab if dragged > 0 else previous_tab)()
                 result = "Next tab" if dragged > 0 else "Previous tab"
-            elif claude and not spin.active:
+            elif claude:
                 open_claude()
                 result = "Claude"
-            elif played and not spin.active:
+            elif played:
                 play_pause()
                 result = "Play/pause"
         except ActionError as error:

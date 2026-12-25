@@ -1,8 +1,8 @@
 import pytest
 
 from gesture.hold import HoldDetector
-from gesture.poses import INDEX, MIDDLE, RING, is_three_fingers
-from hands import FPS, make_hand
+from gesture.poses import INDEX, LITTLE, MIDDLE, RING, is_closed_fist, is_opened, is_three_fingers
+from hands import FPS, make_hand, make_thumb
 
 THREE = make_hand(straight=(INDEX, MIDDLE, RING))
 TWO = make_hand(straight=(INDEX, MIDDLE))
@@ -37,3 +37,11 @@ def test_holding_again_counts_again(between):
 def test_a_moving_hand_does_not_count():
     hands = [make_hand((x / 10, 0), straight=(INDEX, MIDDLE, RING)) for x in range(40)]
     assert count(hands) == 0
+
+
+def test_quickly_opening_the_hand_allows_another_fist():
+    fist, opened = make_thumb(tucked=True), make_hand(straight=(INDEX, MIDDLE, RING, LITTLE))
+    hold = HoldDetector(is_closed_fist, 0.4, is_opened)
+    hands = [fist] * 20 + [opened] * 3 + [fist] * 20 + [opened] + [fist] * 20
+    times = [frame / FPS for frame, hand in enumerate(hands) if hold.update(hand, frame / FPS)]
+    assert len(times) == 2  # one odd frame is a misread, not an open hand

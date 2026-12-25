@@ -9,14 +9,22 @@ from gesture.poses import palm_size
 
 GRACE = 0.12  # seconds of misread shape to ignore
 REARM = 0.5  # the shape must be gone this long before it can count again
+RELEASE_FRAMES = 2  # or clearly released for this many frames
 MAX_MOVE = 0.45  # how far a held hand may drift, in palm lengths
 
 
 class HoldDetector:
     """Counts a shape once per hold, however long it is held."""
 
-    def __init__(self, shape: Callable[[np.ndarray], bool], seconds: float) -> None:
+    def __init__(
+        self,
+        shape: Callable[[np.ndarray], bool],
+        seconds: float,
+        released: Callable[[np.ndarray], bool] | None = None,
+    ) -> None:
+        """`released` tells a deliberate change of shape from a misread frame."""
         self._shape = shape
+        self._released = released
         self._seconds = seconds
         self.reset()
 
@@ -26,12 +34,17 @@ class HoldDetector:
         self._matched_at = -math.inf
         self._place = np.zeros(2)
         self._counted = False
+        self._releases = 0
 
     def update(self, points: np.ndarray | None, now: float) -> bool:
         """Return True once the shape has been held for long enough."""
         away = now - self._matched_at
         if away > REARM:
             self._counted = False
+        if points is not None and self._released:
+            self._releases = self._releases + 1 if self._released(points) else 0
+            if self._releases >= RELEASE_FRAMES:
+                self._start, self.progress, self._counted = None, 0.0, False
         if points is None or not self._shape(points):
             if away > GRACE:
                 self._start, self.progress = None, 0.0

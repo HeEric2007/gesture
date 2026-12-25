@@ -57,18 +57,27 @@ def fingertip_reach(points: np.ndarray) -> np.ndarray:
 
 
 def is_three_fingers(points: np.ndarray) -> bool:
-    """Index, middle and ring fingers up, with the little finger curled."""
+    """Index, middle and ring fingers up. The little finger rarely curls fully."""
     up = min(straightness(points, finger) for finger in (INDEX, MIDDLE, RING))
-    return up > 0.7 and straightness(points, LITTLE) < 0.4
+    return up > 0.7 and straightness(points, LITTLE) < 0.7
 
 
 def is_closed_fist(points: np.ndarray) -> bool:
-    """A fist with the thumb tucked against it."""
-    if max(straightness(points, finger) for finger in (INDEX, MIDDLE, RING, LITTLE)) > 0.3:
+    """A fist with the thumb tucked against it.
+
+    Curled fingers can look half straight when the fist tips toward the camera, so
+    this goes by how close the fingertips are to the palm.
+    """
+    if fingertip_reach(points).max() > 1.15 or straightness(points, INDEX) > 0.6:
         return False
     fist = points[INDEX : INDEX + 4]
     gap = np.linalg.norm(fist - points[4], axis=1).min()
     return bool(gap < 0.35 * palm_size(points))
+
+
+def is_opened(points: np.ndarray) -> bool:
+    """At least one finger is clearly out of a fist."""
+    return bool(fingertip_reach(points).max() > 1.35)
 
 
 def is_peace_sign(points: np.ndarray) -> bool:
