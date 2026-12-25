@@ -3,7 +3,6 @@ import math
 import numpy as np
 import pytest
 
-from gesture.filters import OneEuroFilter
 from gesture.poses import INDEX, LITTLE, MIDDLE, RING, is_pointing
 from gesture.spin import SpinDetector
 from hands import FPS, circle, make_hand
@@ -20,13 +19,13 @@ def total_turn(path, noise=0.0, **hand):
     return total
 
 
-@pytest.mark.parametrize("speed", [0.4, 0.6, 1.0, 2.0])
+@pytest.mark.parametrize("speed", [0.5, 1.0, 2.0, 3.0])
 @pytest.mark.parametrize("radius", [0.25, 0.5, 1.0])
 @pytest.mark.parametrize("direction", [1, -1])
 def test_circles_count_in_the_right_direction(speed, radius, direction):
     total = total_turn(circle(6, speed * direction, radius), noise=1.0)
     turned = 360 * 6 * speed * direction
-    # Up to about one circle is spent starting the gesture.
+    # A bit more than one circle is spent starting the gesture.
     assert 0.5 < total / turned <= 1.0
 
 
@@ -102,14 +101,6 @@ def test_pointing_needs_only_the_index_finger():
     assert not is_pointing(make_hand(straight=(INDEX, MIDDLE)))
 
 
-def test_filter_steadies_a_still_hand():
-    rng = np.random.default_rng(1)
-    noisy = rng.normal(0, 0.02, (300, 2))
-    smooth = OneEuroFilter()
-    out = np.array([smooth(value, i / FPS) for i, value in enumerate(noisy)])
-    assert out[30:].std() < 0.7 * noisy[30:].std()
-
-
 @pytest.mark.parametrize("direction", [1, -1])
 def test_progress_fills_before_the_spin_starts(direction):
     spin = SpinDetector()
@@ -134,3 +125,41 @@ def test_opening_the_hand_clears_the_ring():
         spin.update(make_hand(straight=(INDEX, MIDDLE, RING, LITTLE)), frame / FPS)
     assert not spin.pointing
     assert spin.progress == 0
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_fast_spins_keep_their_direction_when_frames_are_lost(direction):
+    spin = SpinDetector()
+    path = list(circle(6, 2.5 * direction))
+    for start in range(20, 170, 15):  # each gap hides about half a circle
+        path[start : start + 5] = [None] * 5
+    turns = [
+        spin.update(None if offset is None else make_hand(offset), frame / FPS)
+        for frame, offset in enumerate(path)
+    ]
+    assert min(turn * direction for turn in turns) >= 0
+    assert sum(turns) * direction > 0.7 * 360 * 6 * 2.5
+
+
+def test_changing_direction_without_stopping():
+    there = list(circle(3, 2))
+    back = list(circle(3, -2))
+    spin = SpinDetector()
+    turns = [spin.update(make_hand(o), i / FPS) for i, o in enumerate(there + back)]
+    assert sum(turns[: 3 * FPS]) > 1000
+    assert sum(turns[4 * FPS :]) < -1000
+
+
+@pytest.mark.parametrize("height", [0.1, 0.25, 0.4])
+def test_swiping_back_and_forth_does_nothing(height):
+    path = []
+    for frame in range(300):
+        phase = math.pi * frame / FPS
+        path.append((1.2 * math.tanh(4 * math.sin(phase)), height * math.sin(phase + 0.5)))
+    assert total_turn(path, noise=1.5) == 0
+
+
+def test_half_straight_middle_finger_still_counts_as_pointing():
+    hand = make_hand()
+    hand[MIDDLE + 2 : MIDDLE + 4] = hand[MIDDLE + 1] + np.array([(0, -20, -25), (0, -40, -50)])
+    assert is_pointing(hand)

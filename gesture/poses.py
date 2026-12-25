@@ -20,15 +20,12 @@ def straightness(points: np.ndarray, finger: int) -> float:
     return float(base @ end / size) if size else 0.0
 
 
-def is_pointing(points: np.ndarray, already: bool = False) -> bool:
-    """Index finger out, with the middle finger and one more curled.
+def is_pointing(points: np.ndarray) -> bool:
+    """Index finger out, with the ring and little fingers curled.
 
-    Once pointing, a looser match keeps it going, because fingers shift and blur
-    while the hand moves.
+    The middle finger only has to be less straight than the index finger. When the
+    hand turns, the camera often sees a curled middle finger as half straight.
     """
-    index_min, curled_max = (0.0, 0.8) if already else (0.5, 0.6)
-    return (
-        straightness(points, INDEX) > index_min
-        and straightness(points, MIDDLE) < curled_max
-        and min(straightness(points, RING), straightness(points, LITTLE)) < curled_max
-    )
+    index = straightness(points, INDEX)
+    curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
+    return index > 0.4 and curled < 0.5 and straightness(points, MIDDLE) < max(index, 0.8)

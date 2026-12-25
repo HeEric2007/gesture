@@ -6,21 +6,29 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from gesture.filters import OneEuroFilter
 from gesture.poses import is_pointing, palm_size
 
 INDEX_TIP = 8
 
 # Distances are in palm lengths, angles in degrees, times in seconds.
-WINDOWS = (0.8, 1.4, 2.2, 3.2)  # short ones suit fast circles, long ones slow
-START_TURN = 380  # turning needed before the spin counts
+WINDOWS = (0.5, 0.8, 1.4, 2.2, 3.2)  # short ones suit fast circles, long ones slow
+START_TURN = 450  # turning needed before the spin counts
+REVERSE_TURN = 200  # turning the other way needed to change direction
 KEEP_TURN = 90  # turning that must stay visible once it has started
 MIN_RADIUS, MAX_RADIUS = 0.08, 2.0
 MAX_ERROR = 0.3  # how far the path may stray from a circle, as a share of its radius
+START_ERROR = 0.22  # the same, before starting
+START_ROUNDNESS = 0.5  # height against width; waves and swipes are flatter
+MAX_STRAY = 0.45  # a point this far off the circle is a tracking glitch
+MAX_SIDESTEP = 0.6  # so is a point this far from the middle of its neighbors
+MAX_NEIGHBOR_TIME = 0.1
+MAX_GLITCHES = 0.25  # share of the points that may be glitches
 MIN_CONSISTENCY = 0.8  # how much of the turning must go the same way
-MAX_JUMP = 1.2  # a longer move between frames is a tracking mistake
-POSE_GRACE = 0.6  # keep going this long if the hand or pose is lost
-CIRCLE_GRACE = 0.6  # keep going this long if the path stops looking round
+MAX_JUMP = 2.5  # a longer move between frames is a tracking mistake
+POSE_TIME = 1.0  # judge the pose over this long, since single frames are misread
+POSE_SHARE = 0.4  # share of those frames that must look like pointing
+LOST_GRACE = 0.6  # keep going this long if the hand is lost
+CIRCLE_GRACE = 0.5  # keep going this long if the path stops looking round
 IDLE_TIME = 0.4  # stop when the finger has barely moved for this long
 
 
@@ -29,45 +37,87 @@ class Arc:
     center: np.ndarray
     radius: float
     turn: float  # clockwise is positive
+    speed: float  # degrees per second
+    error: float  # average distance from the circle, as a share of its radius
+    roundness: float  # 1 for a circle, 0 for a line
 
 
 def _wrap(degrees):
     return (degrees + 180) % 360 - 180
 
 
-def _fit_circle(path: np.ndarray) -> tuple[np.ndarray, float, float]:
-    """Return the center, radius, and error as a share of the radius."""
-    # Least squares for x^2 + y^2 = 2ax + 2by + c, with (a, b) the center.
-    terms = np.column_stack((2 * path, np.ones(len(path))))
-    (a, b, c), _, rank, _ = np.linalg.lstsq(terms, (path**2).sum(axis=1), rcond=None)
-    radius = math.sqrt(max(c + a * a + b * b, 0))
-    if rank < 3 or radius == 0:
-        return np.zeros(2), 0.0, math.inf
-    center = np.array((a, b))
-    strays = np.linalg.norm(path - center, axis=1) - radius
-    return center, radius, float(np.sqrt((strays**2).mean()) / radius)
+def _angles(spokes: np.ndarray) -> np.ndarray:
+    # Image y points down, which makes clockwise positive.
+    return np.degrees(np.arctan2(spokes[..., 1], spokes[..., 0]))
 
 
-def fit_arc(path: np.ndarray) -> Arc | None:
-    """Fit a circle to a path, or return None if the path is not round."""
+def _fit_circle(path: np.ndarray) -> tuple[np.ndarray, float] | None:
     middle = path.mean(axis=0)
     local = path - middle
-    center, radius, error = _fit_circle(local)
-    if not MIN_RADIUS <= radius <= MAX_RADIUS or error > MAX_ERROR:
+    # Least squares for x^2 + y^2 = 2ax + 2by + c, with (a, b) the center.
+    terms = np.column_stack((2 * local, np.ones(len(local))))
+    (a, b, c), _, rank, _ = np.linalg.lstsq(terms, (local**2).sum(axis=1), rcond=None)
+    radius = math.sqrt(max(c + a * a + b * b, 0))
+    if rank < 3 or not MIN_RADIUS <= radius <= MAX_RADIUS:
         return None
-    spokes = local - center
-    # Image y points down, which makes clockwise positive.
-    turns = _wrap(np.diff(np.degrees(np.arctan2(spokes[:, 1], spokes[:, 0]))))
-    if abs(turns.sum()) < MIN_CONSISTENCY * np.abs(turns).sum():
+    return middle + (a, b), radius
+
+
+def _find_jumps(times: np.ndarray, path: np.ndarray) -> np.ndarray:
+    """Return how far each point is from the middle of its neighbors."""
+    jumps = np.zeros(len(path))
+    jumps[1:-1] = np.linalg.norm(path[1:-1] - (path[:-2] + path[2:]) / 2, axis=1)
+    # After lost frames, neighbors are too far apart to judge by.
+    jumps[1:-1][times[2:] - times[:-2] > MAX_NEIGHBOR_TIME] = 0
+    # A glitch also pulls its neighbors out of line, so keep only the worst point.
+    worst = np.ones(len(path), bool)
+    worst[1:] &= jumps[1:] >= jumps[:-1]
+    worst[:-1] &= jumps[:-1] >= jumps[1:]
+    return np.where(worst, jumps, 0)
+
+
+def fit_arc(times: np.ndarray, path: np.ndarray) -> Arc | None:
+    """Fit a circle to a path, or return None if the path is not round."""
+    kept = np.ones(len(path), bool)
+    jumps = _find_jumps(times, path)
+    for _ in range(3):  # drop glitches, then fit again without them
+        fit = _fit_circle(path[kept])
+        if fit is None:
+            return None
+        center, radius = fit
+        strays = np.abs(np.linalg.norm(path - center, axis=1) - radius) / radius
+        good = (strays < MAX_STRAY) & (jumps < MAX_SIDESTEP * radius)
+        if good.sum() < max(6, (1 - MAX_GLITCHES) * len(path)):
+            return None
+        if (good == kept).all():
+            break
+        kept = good
+    error = math.sqrt((strays[kept] ** 2).mean())
+    if error > MAX_ERROR:
         return None
-    return Arc(middle + center, radius, float(turns.sum()))
+    turns = _wrap(np.diff(_angles(path[kept] - center)))
+    turn = float(turns.sum())
+    if abs(turn) < MIN_CONSISTENCY * np.abs(turns).sum():
+        return None
+    duration = times[kept][-1] - times[kept][0]
+    narrow, wide = np.linalg.eigvalsh(np.cov(path[kept].T))
+    roundness = math.sqrt(max(narrow, 0) / wide)
+    return Arc(center, radius, turn, turn / duration, error, roundness)
+
+
+def _is_clear_circle(arc: Arc) -> bool:
+    return (
+        abs(arc.turn) >= START_TURN
+        and arc.error <= START_ERROR
+        and arc.roundness >= START_ROUNDNESS
+    )
 
 
 class SpinDetector:
     """Looks for circles in the recent path of the fingertip.
 
-    Judging the whole path, not each movement, means that a blurry or missing
-    frame does not throw away the circle so far.
+    Judging the whole path, not each movement, means that a blurry, misread, or
+    missing frame does not throw away the circle so far.
     """
 
     def __init__(self) -> None:
@@ -77,29 +127,30 @@ class SpinDetector:
         self.active = False
         self.pointing = False
         self.progress = 0.0  # toward starting, -1 to 1; negative is counterclockwise
-        self._filter = OneEuroFilter(min_cutoff=4.0)
         self._raw: np.ndarray | None = None
         self._position = np.zeros(2)
-        self._latest: deque[np.ndarray] = deque(maxlen=3)
         self._path: deque[tuple[float, np.ndarray]] = deque()
-        self._arc: Arc | None = None
-        self._pointing_at = -math.inf
-        self._round_at = -math.inf
+        self._poses: deque[tuple[float, bool]] = deque()
+        self._seen_at = -math.inf
 
     def _stop(self) -> None:
         self.active = False
         self.progress = 0.0
-        self._arc = None
         self._path.clear()
 
     def update(self, points: np.ndarray | None, now: float) -> float:
         """Return the degrees turned since the last frame; clockwise is positive."""
-        if points is None or not is_pointing(points, already=self.pointing):
-            if now - self._pointing_at > POSE_GRACE:
+        if points is None:
+            if now - self._seen_at > LOST_GRACE:
                 self.reset()
             return 0.0
-        self.pointing = True
-        self._pointing_at = now
+        self._seen_at = now
+
+        self._poses.append((now, is_pointing(points)))
+        while now - self._poses[0][0] > POSE_TIME:
+            self._poses.popleft()
+        share = sum(match for _, match in self._poses) / len(self._poses)
+        self.pointing = share >= (POSE_SHARE / 2 if self.pointing else POSE_SHARE)
 
         # Scale each movement, not the position, so palm jitter adds no movement.
         tip = points[INDEX_TIP, :2]
@@ -108,50 +159,74 @@ class SpinDetector:
             if np.linalg.norm(move) < MAX_JUMP:
                 self._position = self._position + move
         self._raw = tip.copy()
-        # The median of three frames drops a fingertip glitch that lasts one frame.
-        self._latest.append(self._position)
-        steady = np.median(self._latest, axis=0)
-        self._path.append((now, self._filter(steady, now)))
+        self._path.append((now, self._position))
         while now - self._path[0][0] > WINDOWS[-1]:
             self._path.popleft()
 
-        arc = self._find_arc(now)
+        if not self.pointing:
+            self.active = False
+            self.progress = 0.0
+            return 0.0
+        arcs = self._find_arcs(now)
         if self.active:
-            return self._follow(arc, now)
-        self.progress = max(-1.0, min(1.0, arc.turn / START_TURN)) if arc else 0.0
-        if arc and abs(arc.turn) >= START_TURN and not self._idle(arc, now):
+            return self._follow(arcs, now)
+        best = max(arcs, key=lambda arc: abs(arc.turn), default=None)
+        self.progress = max(-1.0, min(1.0, best.turn / START_TURN)) if best else 0.0
+        clear = next(filter(_is_clear_circle, arcs), None)
+        if clear and not self._idle(clear, now):
             self.active = True
-            self._arc = arc
-            self._round_at = now
+            self._start(clear, now)
         return 0.0
 
-    def _find_arc(self, now: float) -> Arc | None:
-        """Return the arc with the most turning among the recent time windows."""
+    def _find_arcs(self, now: float) -> list[Arc]:
+        """Return the arcs seen in the recent time windows, shortest window first."""
         times = np.array([time for time, _ in self._path])
         path = np.array([position for _, position in self._path])
-        best = None
+        arcs = []
         for window in WINDOWS:
-            recent = path[times >= now - window]
-            if len(recent) < 6:
-                continue
-            arc = fit_arc(recent)
-            if arc and (best is None or abs(arc.turn) > abs(best.turn)):
-                best = arc
-            if len(recent) == len(path):
+            recent = times >= now - window
+            if recent.sum() >= 6 and (arc := fit_arc(times[recent], path[recent])):
+                arcs.append(arc)
+            if recent.all():
                 break  # longer windows would see the same path
-        return best
+        return arcs
 
-    def _follow(self, arc: Arc | None, now: float) -> float:
-        if arc and abs(arc.turn) >= KEEP_TURN:
+    def _start(self, arc: Arc, now: float) -> None:
+        """Begin counting in the direction of the given arc."""
+        self._arc = arc
+        self._round_at = now
+        self._angle = float(_angles(self._path[-1][1] - arc.center))
+        self._angle_at = now
+        self._turned = 0.0
+        self._counted = 0.0
+
+    def _follow(self, arcs: list[Arc], now: float) -> float:
+        direction = math.copysign(1, self._arc.turn)
+        for arc in arcs:
+            if arc.turn * direction <= -REVERSE_TURN:
+                self._start(arc, now)
+                return 0.0
+        same_way = (arc for arc in arcs if arc.turn * direction >= KEEP_TURN)
+        if arc := next(same_way, None):
             self._arc = arc
             self._round_at = now
-        if self._idle(self._arc, now) or now - self._round_at > CIRCLE_GRACE:
+        arc = self._arc
+        if self._idle(arc, now) or now - self._round_at > CIRCLE_GRACE:
             self._stop()
             return 0.0
-        before, after = (self._path[i][1] - self._arc.center for i in (-2, -1))
-        return _wrap(
-            math.degrees(math.atan2(after[1], after[0]) - math.atan2(before[1], before[0]))
-        )
+
+        spoke = self._path[-1][1] - arc.center
+        if abs(np.linalg.norm(spoke) / arc.radius - 1) > MAX_STRAY:
+            return 0.0  # a glitch; the next good frame makes up the difference
+        # Expect the current speed, so gaps of half a circle are not misjudged.
+        expected = arc.speed * (now - self._angle_at)
+        angle = float(_angles(spoke))
+        self._turned += expected + _wrap(angle - self._angle - expected)
+        self._angle, self._angle_at = angle, now
+        # Count only new progress, so jitter never moves the volume the wrong way.
+        gained = max(0.0, self._turned * direction - self._counted)
+        self._counted += gained
+        return gained * direction
 
     def _idle(self, arc: Arc, now: float) -> bool:
         recent = np.array([position for time, position in self._path if now - time <= IDLE_TIME])
