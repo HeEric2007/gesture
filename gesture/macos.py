@@ -1,6 +1,8 @@
-"""macOS actions: volume."""
+"""macOS actions: volume and keyboard shortcuts."""
 
 import ctypes
+
+import Quartz
 
 
 class ActionError(RuntimeError):
@@ -86,3 +88,52 @@ def set_volume(level: float) -> None:
     )
     if status:
         raise ActionError(f"Could not set the output volume (CoreAudio error {status}).")
+
+
+# --- Keyboard (Quartz) ---------------------------------------
+
+_CONTROL = Quartz.kCGEventFlagMaskControl
+_SHIFT = Quartz.kCGEventFlagMaskShift
+# Real arrow keys carry these two flags, and macOS shortcuts may expect them.
+_ARROW = Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad
+
+_KEY_TAB, _KEY_LEFT, _KEY_RIGHT = 48, 123, 124
+
+
+def can_send_keys() -> bool:
+    return bool(Quartz.CGPreflightPostEventAccess())
+
+
+def request_key_access() -> bool:
+    """Show the macOS permission prompt if access has not been granted."""
+    return bool(Quartz.CGRequestPostEventAccess())
+
+
+def _require_key_access() -> None:
+    # Without permission macOS silently drops events, so fail loudly instead.
+    if not can_send_keys():
+        raise ActionError("Accessibility permission is needed to send keys.")
+
+
+def _press(key: int, flags: int) -> None:
+    _require_key_access()
+    for is_down in (True, False):
+        event = Quartz.CGEventCreateKeyboardEvent(None, key, is_down)
+        Quartz.CGEventSetFlags(event, flags)
+        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+
+def next_tab() -> None:
+    _press(_KEY_TAB, _CONTROL)
+
+
+def previous_tab() -> None:
+    _press(_KEY_TAB, _CONTROL | _SHIFT)
+
+
+def next_workspace() -> None:
+    _press(_KEY_RIGHT, _CONTROL | _ARROW)
+
+
+def previous_workspace() -> None:
+    _press(_KEY_LEFT, _CONTROL | _ARROW)
