@@ -57,6 +57,10 @@ class HandTracker:
             ),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=1,
+            # Lower than the default 0.5, to keep hold of hands blurred by fast movement.
+            min_hand_detection_confidence=0.3,
+            min_hand_presence_confidence=0.3,
+            min_tracking_confidence=0.3,
         )
         return vision.HandLandmarker.create_from_options(options)
 
