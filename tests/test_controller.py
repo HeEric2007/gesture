@@ -16,7 +16,7 @@ OTHER = [make_hand()] * 20
 def done(monkeypatch):
     """Record actions instead of doing them on this Mac."""
     actions = []
-    for name in ("play_pause", "next_song", "previous_song", "next_tab", "previous_tab", "open_claude"):
+    for name in ("play_pause", "next_song", "previous_song", "next_tab", "previous_tab", "switch_app", "open_claude"):
         monkeypatch.setattr(macos, name, lambda name=name: actions.append(name))
     monkeypatch.setattr(macos, "get_volume", lambda: 0.5)
     monkeypatch.setattr(macos, "set_volume", lambda level: actions.append(level))

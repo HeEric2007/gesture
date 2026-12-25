@@ -30,6 +30,7 @@ MESSAGES = {
     "previous_song": "Previous song",
     "next_tab": "Next tab",
     "previous_tab": "Previous tab",
+    "switch_app": "Switch app",
     "open_claude": "Claude",
 }
 SIDEWAYS = {

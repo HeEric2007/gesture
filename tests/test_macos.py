@@ -37,6 +37,25 @@ def test_shortcuts_press_and_release(posted, action, key, modifiers):
         assert Quartz.CGEventGetFlags(event) & (CONTROL | SHIFT) == modifiers
 
 
+def test_switching_apps_holds_command_around_tab(posted):
+    macos.switch_app()
+    command = Quartz.kCGEventFlagMaskCommand
+    keys = [
+        (
+            Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode),
+            Quartz.CGEventGetType(event),
+            bool(Quartz.CGEventGetFlags(event) & command),
+        )
+        for event in posted
+    ]
+    assert keys == [
+        (55, Quartz.kCGEventFlagsChanged, True),
+        (48, Quartz.kCGEventKeyDown, True),
+        (48, Quartz.kCGEventKeyUp, True),
+        (55, Quartz.kCGEventFlagsChanged, False),
+    ]
+
+
 @pytest.mark.parametrize(
     ("action", "key"),
     [(macos.play_pause, 16), (macos.next_song, 17), (macos.previous_song, 18)],
@@ -50,7 +69,7 @@ def test_media_keys_press_and_release(posted, action, key):
 
 def test_keys_fail_loudly_without_permission(posted, monkeypatch):
     monkeypatch.setattr(macos, "can_send_keys", lambda: False)
-    for action in (macos.next_tab, macos.play_pause):
+    for action in (macos.next_tab, macos.switch_app, macos.play_pause):
         with pytest.raises(macos.ActionError):
             action()
     assert posted == []

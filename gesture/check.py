@@ -50,6 +50,12 @@ CHECKS = [
         "the tab change, then change back",
         switch_chrome_tabs,
     ),
+    (
+        "Switch app",
+        "Use another app for a moment, then come back here.",
+        "that app come forward, then this one again",
+        there_and_back(macos.switch_app, macos.switch_app),
+    ),
     ("Open Claude", "Nothing to prepare.", "Claude open in Chrome", macos.open_claude),
 ]
 

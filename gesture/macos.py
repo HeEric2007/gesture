@@ -2,6 +2,7 @@
 
 import ctypes
 import subprocess
+import time
 
 import AppKit
 import Quartz
@@ -99,7 +100,9 @@ def set_volume(level: float) -> None:
 _CONTROL = Quartz.kCGEventFlagMaskControl
 _SHIFT = Quartz.kCGEventFlagMaskShift
 
-_KEY_TAB = 48
+_COMMAND = Quartz.kCGEventFlagMaskCommand
+
+_KEY_TAB, _KEY_COMMAND = 48, 55
 _MEDIA_PLAY, _MEDIA_NEXT, _MEDIA_PREVIOUS = 16, 17, 18
 
 
@@ -121,9 +124,13 @@ def _require_key_access() -> None:
 def _press(key: int, flags: int) -> None:
     _require_key_access()
     for is_down in (True, False):
-        event = Quartz.CGEventCreateKeyboardEvent(None, key, is_down)
-        Quartz.CGEventSetFlags(event, flags)
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        _send_key(key, is_down, flags)
+
+
+def _send_key(key: int, is_down: bool, flags: int) -> None:
+    event = Quartz.CGEventCreateKeyboardEvent(None, key, is_down)
+    Quartz.CGEventSetFlags(event, flags)
+    Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
 
 def _press_media(key: int) -> None:
@@ -161,6 +168,20 @@ def next_tab() -> None:
 
 def previous_tab() -> None:
     _press(_KEY_TAB, _CONTROL | _SHIFT)
+
+
+def switch_app() -> None:
+    """Go to the app used before this one, like a quick Command-Tab."""
+    _require_key_access()
+    # macOS switches when Command is let go, so it has to be pressed for real.
+    for key, is_down, flags in (
+        (_KEY_COMMAND, True, _COMMAND),
+        (_KEY_TAB, True, _COMMAND),
+        (_KEY_TAB, False, _COMMAND),
+        (_KEY_COMMAND, False, 0),
+    ):
+        _send_key(key, is_down, flags)
+        time.sleep(0.01)
 
 
 # --- Apps -------------------------------------------------------------------
