@@ -8,6 +8,7 @@ from gesture import macos, ui
 from gesture.engine import Engine
 from gesture.preview import PreviewWindow
 from gesture.settings import Settings
+from gesture.settings_window import SettingsWindow
 
 # Filled hand and green dot: on. Outlined hand and orange dot: paused. Crossed out: off.
 LOOKS = {
@@ -36,6 +37,7 @@ class MenuBar:
         self._settings = settings
         self._look = None
         self.preview = PreviewWindow(engine)
+        self.window = SettingsWindow(settings, self._change_settings, self.toggle, self.preview.show)
         self.item = AppKit.NSStatusBar.systemStatusBar().statusItemWithLength_(
             AppKit.NSVariableStatusItemLength
         )
@@ -50,6 +52,7 @@ class MenuBar:
         self._power = self._add("Turn Off", lambda _: self.toggle())
         self._pause = self._add("Pause", self._toggle_pause)
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
+        self._add("Settings…", lambda _: self.window.show(), ",")
         self._add("Show Camera", lambda _: self.preview.show())
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         self._add("Quit Gesture", lambda _: AppKit.NSApp.terminate_(None), "q")
@@ -70,6 +73,10 @@ class MenuBar:
             self._engine.start()
         self._look = None  # correct the switch if it could not start
         self.refresh()
+
+    def _change_settings(self, settings: Settings) -> None:
+        self._settings = settings
+        self._engine.apply(settings)
 
     def _toggle_pause(self, _) -> None:
         self._engine.set_paused(not self._engine.paused)
@@ -109,6 +116,7 @@ class MenuBar:
         self._pause.setTitle_("Resume" if now == "paused" else "Pause")
         self._pause.setEnabled_(running)
         self._keyboard.setHidden_(macos.can_send_keys())
+        self.window.show_status(running, self._engine.error or text)
 
 
 def _title(color: str | None, message: str) -> AppKit.NSAttributedString:
@@ -161,6 +169,7 @@ class AppDelegate(AppKit.NSObject):
 
     def applicationWillTerminate_(self, _):
         self.engine.stop()
+        self.menubar.window.save_now()
         self.finish()
 
 
