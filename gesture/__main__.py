@@ -18,6 +18,7 @@ from gesture.volume import VolumeKnob
 
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
+CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
     "Could not get a picture from the camera. Allow the app you are running this from "
@@ -51,10 +52,15 @@ def run(
     swipe = SwipeDetector()
     message, message_until = "", 0.0
     memory_checked = 0.0
+    picture_at = time.monotonic()
     while True:
         ok, frame = camera.read()
-        if not ok:
-            raise RuntimeError(CAMERA_HELP)
+        if not ok:  # a busy Mac can miss a few pictures
+            if time.monotonic() - picture_at > CAMERA_PATIENCE:
+                raise RuntimeError(CAMERA_HELP)
+            time.sleep(0.05)
+            continue
+        picture_at = time.monotonic()
         frame = cv2.flip(frame, 1)  # mirror, so it moves the way you do
 
         start = time.monotonic()
@@ -108,8 +114,10 @@ def run(
         cv2.imshow(WINDOW, frame)
 
         if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+            print("Stopped because q or Esc was pressed.")
             return
         if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+            print("Stopped because the video window was closed.")
             return
 
 

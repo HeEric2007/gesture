@@ -25,13 +25,39 @@ def test_drawing_survives_a_hand_partly_off_screen():
     assert frame.any()
 
 
-def test_camera_failure_is_explained():
+def test_camera_failure_is_explained(monkeypatch):
     class NoCamera:
         def read(self):
             return False, None
 
+    clock = iter(range(1000))
+    monkeypatch.setattr(app.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(app.time, "sleep", lambda seconds: None)
     with pytest.raises(RuntimeError, match="Privacy & Security > Camera"):
         app.run(NoCamera(), tracker=None)
+
+
+def test_missed_pictures_do_not_stop_the_app(monkeypatch):
+    shown = []
+
+    class Camera:
+        reads = 0
+
+        def read(self):
+            self.reads += 1
+            missed = 3 <= self.reads <= 8
+            return not missed, None if missed else np.zeros((720, 1280, 3), np.uint8)
+
+    class Tracker:
+        def find(self, frame, seconds):
+            return None
+
+    monkeypatch.setattr(app.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(app.cv2, "imshow", lambda name, frame: shown.append(frame))
+    monkeypatch.setattr(app.cv2, "getWindowProperty", lambda *args: 1)
+    monkeypatch.setattr(app.cv2, "waitKey", lambda ms: 27 if len(shown) == 10 else -1)
+    app.run(Camera(), Tracker())
+    assert len(shown) == 10
 
 
 def play(monkeypatch, hands):
