@@ -16,8 +16,8 @@ circle or so starts the gesture, then each full circle is 6%. The ring around yo
 appears when pointing is recognized, fills as you circle, and turns green once the
 spin is controlling the volume.
 
-To skip songs, make a fist with your thumb out and hold it still until a ring appears
-around your thumb. Then flick it right for the next song or left for the previous one.
+To skip songs, make a fist with your thumb pointing right for the next song or left for
+the previous one. When an arrow appears, flick your hand quickly the way it points.
 Bringing your hand back does not count as another flick. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
@@ -40,7 +40,7 @@ media keys. Quit and reopen that app afterwards.
 | Gesture | Action |
 |---|---|
 | Point and circle your index finger clockwise / counterclockwise | Volume up / down |
-| Fist with thumb out, flick right / left | Next / previous song |
+| Fist with thumb pointing right / left, flick that way | Next / previous song |
 | Index and middle fingers together, swipe right / left | Next / previous tab |
 | Three fingers up, hold | Open Claude in Google Chrome |
 | Fist, hold | Play / pause |

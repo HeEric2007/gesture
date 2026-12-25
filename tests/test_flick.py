@@ -7,6 +7,9 @@ from gesture.flick import FlickDetector
 from gesture.poses import is_thumb_out
 from hands import FPS, circle, make_hand, make_thumb
 
+REST = (0, 0)
+LOST = None
+
 
 def move(start, end, seconds):
     frames = max(1, round(seconds * FPS))
@@ -15,72 +18,97 @@ def move(start, end, seconds):
         yield tuple(a + (b - a) * share for a, b in zip(start, end))
 
 
-def play(poses, noise=1.0, **hand):
-    """Return every flick for a list of (x, y, tilt) hand positions."""
+def play(positions, side=1, noise=1.5, glitches=(), **hand):
+    """Return every flick for a list of (x, y) hand positions."""
     rng = np.random.default_rng(1)
     detector = FlickDetector()
     flicks = []
-    for frame, pose in enumerate(poses):
-        points = None if pose is None else make_thumb(*pose, **hand)
-        if points is not None:
+    for frame, position in enumerate(positions):
+        points = None
+        if position is not LOST:
+            points = make_thumb(*position, side=side, **hand)
             points = points + rng.normal(0, noise, points.shape)
+            if frame in glitches:
+                points[4, 0] -= 250 * side
         if result := detector.update(points, frame / FPS):
             flicks.append(result)
     return flicks
 
 
-REST = (0, 0, 0)
-
-
-@pytest.mark.parametrize("direction", [1, -1])
+@pytest.mark.parametrize("side", [1, -1])
 @pytest.mark.parametrize("seconds", [0.1, 0.2, 0.3])
-@pytest.mark.parametrize("pause", [0, 0.3, 1.0])
-@pytest.mark.parametrize("out", [(1.0, 0.1, 0), (0.2, 0, 50), (0.5, 0, 30)])
-def test_one_flick_skips_one_song(direction, seconds, pause, out):
-    end = (out[0] * direction, out[1], out[2] * direction)
-    poses = [REST] * 20 + list(move(REST, end, seconds))
-    poses += [end] * round(pause * FPS) + list(move(end, REST, seconds)) + [REST] * 30
-    assert play(poses) == [direction]
+@pytest.mark.parametrize("pause", [0, 0.3, 2.0])
+@pytest.mark.parametrize("back", [0.15, 0.3, 0.8])
+def test_one_flick_skips_one_song(side, seconds, pause, back):
+    end = (1.5 * side, 0.3)
+    positions = [REST] * 15 + list(move(REST, end, seconds))
+    positions += [end] * round(pause * FPS) + list(move(end, REST, back)) + [REST] * 30
+    assert play(positions, side) == [side]
 
 
-def test_repeated_flicks_each_count():
-    poses = [REST] * 20
-    for _ in range(4):
-        end = (0.9, 0, 0)
-        poses += list(move(REST, end, 0.2)) + list(move(end, REST, 0.2)) + [REST] * 4
-    assert play(poses) == [1, 1, 1, 1]
+@pytest.mark.parametrize("side", [1, -1])
+def test_flicking_in_a_steady_rhythm(side):
+    end = (1.8 * side, 0.3)
+    positions = [REST] * 15
+    for _ in range(6):
+        positions += list(move(REST, end, 0.25)) + list(move(end, REST, 0.7))
+    assert play(positions, side) == [side] * 6
+
+
+@pytest.mark.parametrize("side", [1, -1])
+@pytest.mark.parametrize("hidden", [2, 4, 6, 12])
+def test_flicks_that_blur_out_of_sight(side, hidden):
+    """The camera loses the hand mid-flick and finds it on the other side."""
+    end = (1.6 * side, 0.3)
+    out = list(move(REST, end, 0.2))
+    positions = [REST] * 15 + out[:1] + [LOST] * hidden + [end] * 3
+    positions += list(move(end, REST, 0.7)) + [REST] * 30
+    assert play(positions, side) == [side]
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_flicks_that_blur_out_until_the_hand_is_back(side):
+    out = list(move(REST, (1.6 * side, 0.3), 0.2))
+    positions = [REST] * 15 + out[:3] + [LOST] * 15 + [(0.2 * side, 0)] * 3 + [REST] * 30
+    assert play(positions, side) == [side]
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_thumb_glitches_do_not_flip_the_direction(side):
+    end = (1.8 * side, 0.3)
+    positions = [REST] * 15 + list(move(REST, end, 0.25)) + list(move(end, REST, 0.7))
+    assert play(positions, side, glitches=(16, 17)) == [side]
 
 
 def test_right_then_left():
-    poses = [REST] * 20
-    for end in ((0.9, 0, 0), (-0.9, 0, 0)):
-        poses += list(move(REST, end, 0.2)) + list(move(end, REST, 0.2)) + [REST] * 8
-    assert play(poses) == [1, -1]
-
-
-def test_a_flick_survives_a_lost_frame():
-    out = list(move(REST, (1.0, 0, 0), 0.2))
-    out[2] = None
-    assert play([REST] * 20 + out + [(1.0, 0, 0)] * 5) == [1]
+    detector = FlickDetector()
+    flicks = []
+    frame = 0
+    for side in (1, -1):
+        end = (1.6 * side, 0.2)
+        path = [REST] * 15 + list(move(REST, end, 0.2)) + list(move(end, REST, 0.6))
+        for position in path:
+            flicks.append(detector.update(make_thumb(*position, side=side), frame / FPS))
+            frame += 1
+    assert [flick for flick in flicks if flick] == [1, -1]
 
 
 @pytest.mark.parametrize(
     ("end", "seconds"),
-    [((1.5, 0, 0), 2.0), ((0.3, 0, 0), 0.2), ((0.1, 1.2, 0), 0.2), ((0.1, -1.2, 0), 0.2)],
-    ids=["slow", "small", "down", "up"],
+    [((1.5, 0), 1.5), ((0.4, 0), 0.2), ((0.1, 1.5), 0.2), ((0.1, -1.5), 0.2), ((-1.5, 0), 0.2)],
+    ids=["slow", "small", "down", "up", "against the thumb"],
 )
 def test_other_movements_do_nothing(end, seconds):
-    poses = [REST] * 20 + list(move(REST, end, seconds)) + [end] * 10
-    assert play(poses) == []
+    assert play([REST] * 15 + list(move(REST, end, seconds)) + [end] * 10) == []
 
 
 def test_a_plain_fist_does_nothing():
-    poses = [REST] * 20 + list(move(REST, (1.0, 0, 0), 0.2)) + [(1.0, 0, 0)] * 10
-    assert play(poses, tucked=True) == []
+    positions = [REST] * 15 + list(move(REST, (1.5, 0), 0.2)) + [(1.5, 0)] * 10
+    assert play(positions, tucked=True) == []
 
 
-def test_arriving_in_the_pose_does_nothing():
-    assert play(list(move((-2, 0, 0), REST, 0.4)) + [REST] * 20) == []
+def test_putting_the_hand_away_does_nothing():
+    assert play([REST] * 30 + [LOST] * 40 + [(3, 0)] * 20) == []
 
 
 def test_spinning_a_finger_does_nothing():
@@ -93,5 +121,6 @@ def test_spinning_a_finger_does_nothing():
 
 def test_thumb_pose():
     assert is_thumb_out(make_thumb())
+    assert is_thumb_out(make_thumb(side=-1))
     assert not is_thumb_out(make_thumb(tucked=True))
     assert not is_thumb_out(make_hand())

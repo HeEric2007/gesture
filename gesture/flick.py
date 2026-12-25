@@ -1,4 +1,4 @@
-"""Detect the BMW-style thumb flick: a fist with the thumb out, moved left or right."""
+"""Detect the BMW-style thumb flick: a fist moved quickly the way its thumb points."""
 
 import math
 from collections import deque
@@ -10,89 +10,95 @@ from gesture.poses import is_thumb_out, palm_size
 THUMB_TIP = 4
 
 # Distances are in palm lengths and times in seconds.
-MIN_DISTANCE = 0.6  # how far sideways the thumb must move
-MAX_TIME = 0.4  # and how quickly
-MAX_SLOPE = 0.9  # up or down movement allowed, compared with sideways
-HOME_RANGE = 0.35  # how close to the start counts as having returned
-CALM_RANGE = 0.2  # moving less than this for CALM_TIME counts as resting
-CALM_TIME = 0.2
-NEW_HOME_TIME = 1.5  # resting this long somewhere else makes it the new start
-POSE_TIME = 0.4  # judge the pose over this long, since single frames are misread
-POSE_SHARE = 0.6
-LOST_GRACE = 0.3
-MAX_JUMP = 2.5  # a longer move between frames is a tracking mistake
+MIN_DISTANCE = 0.7  # how far the hand must move
+MAX_TIME = 0.25  # and how quickly
+MAX_SLOPE = 1.0  # up or down movement allowed, compared with sideways
+MAX_GAP = 0.6  # a fast flick can blur the hand out of sight for this long
+LOST_TIME = 0.08  # if the hand vanishes for this long, judge by its last movement
+LOST_DISTANCE = 0.25  # how far it must have moved in its last LOST_WINDOW
+LOST_WINDOW = 0.1
+COOLDOWN = 0.55
+MIN_SIDE = 0.3  # how far to one side the thumb must point
+POSE_FRAMES = 15  # judge the pose over this many, since single frames are misread
+POSE_MATCHES = 0.4  # share of those that must match
+LATEST_FRAMES = 4  # the newest ones must agree, in case the thumb just turned
+RESET_TIME = 1.0  # forget everything if the hand is gone this long
 
 
 class FlickDetector:
-    """Remembers where the thumb rested, so bringing it back is not a second flick."""
+    """Counts movement toward the thumb, so bringing the hand back never counts."""
 
     def __init__(self) -> None:
         self.reset()
 
     def reset(self) -> None:
-        self.ready = False  # resting with the thumb out, waiting for a flick
-        self._home: np.ndarray | None = None
-        self._calm_since: float | None = None
-        self._raw: np.ndarray | None = None
-        self._position = np.zeros(2)
+        self.side = 0  # where the thumb points when ready: 1 right, -1 left
         self._path: deque[tuple[float, np.ndarray]] = deque()
-        self._poses: deque[tuple[float, bool]] = deque()
-        self._seen_at = -math.inf
+        self._poses: deque[tuple[bool, float]] = deque(maxlen=POSE_FRAMES)
+        self._flicked_at = -math.inf
 
     def update(self, points: np.ndarray | None, now: float) -> int:
         """Return 1 for a flick to the right, -1 for one to the left, otherwise 0."""
         if points is None:
-            if now - self._seen_at > LOST_GRACE:
-                self.reset()
-            return 0
-        self._seen_at = now
+            return self._lost(now)
 
-        self._poses.append((now, is_thumb_out(points)))
-        while now - self._poses[0][0] > POSE_TIME:
-            self._poses.popleft()
-        matches = sum(match for _, match in self._poses)
-        in_pose = len(self._poses) >= 5 and matches >= POSE_SHARE * len(self._poses)
-
-        tip = points[THUMB_TIP, :2]
-        if self._raw is not None:
-            move = (tip - self._raw) / palm_size(points)
-            if np.linalg.norm(move) < MAX_JUMP:
-                self._position = self._position + move
-        self._raw = tip.copy()
-        self._path.append((now, self._position))
-        while now - self._path[0][0] > MAX_TIME:
+        size = palm_size(points)
+        # The middle of all joints stays steady when a single one is misplaced.
+        center = np.median(points[:, :2], axis=0)
+        lean = (points[THUMB_TIP, 0] - center[0]) / size
+        self._poses.append((is_thumb_out(points), lean))
+        self._path.append((now, center, size))
+        while now - self._path[0][0] > MAX_TIME + MAX_GAP:
             self._path.popleft()
 
-        if not in_pose:
-            self.ready = False
-            self._home = None
-            self._calm_since = None
-            return 0
+        self.side = self._find_side()
+        return self._flick(now) if self.side else 0
 
-        self._rest(now)
-        if self._home is None:
+    def _find_side(self) -> int:
+        """Return the side the thumb points to, or 0 if this is not the pose."""
+        leans = [lean for matches, lean in self._poses if matches]
+        if len(leans) < max(LATEST_FRAMES, POSE_MATCHES * len(self._poses)):
             return 0
-        if not self.ready:
-            self.ready = np.linalg.norm(self._position - self._home) < HOME_RANGE
+        overall = np.median(leans)
+        latest = np.median([lean for _, lean in self._poses][-LATEST_FRAMES:])
+        if min(abs(overall), abs(latest)) < MIN_SIDE or overall * latest < 0:
             return 0
-        return self._flick()
+        return int(math.copysign(1, overall))
 
-    def _rest(self, now: float) -> None:
-        """Update where the thumb rests."""
-        recent = np.array([p for time, p in self._path if now - time <= CALM_TIME])
-        if np.ptp(recent, axis=0).max() > CALM_RANGE or now - self._path[0][0] < CALM_TIME:
-            self._calm_since = None
-            return
-        if self._calm_since is None:
-            self._calm_since = now
-        if self._home is None or self.ready or now - self._calm_since > NEW_HOME_TIME:
-            self._home = self._position
-            self.ready = True
+    def _moved(self, start: int) -> bool:
+        """Whether the hand moved toward the thumb since the given point of the path."""
+        size = float(np.median([size for _, _, size in self._path]))
+        across, down = (self._path[-1][1] - self._path[start][1]) / size
+        return across * self.side >= MIN_DISTANCE and abs(down) <= MAX_SLOPE * abs(across)
 
-    def _flick(self) -> int:
-        across, down = self._position - self._home
-        quick = max(abs(self._position[0] - p[0]) for _, p in self._path)
-        if min(abs(across), quick) < MIN_DISTANCE or abs(down) > MAX_SLOPE * abs(across):
+    def _flick(self, now: float) -> int:
+        if now - self._flicked_at < COOLDOWN:
             return 0
-        self.ready = False
-        return 1 if across > 0 else -1
+        for start in range(len(self._path) - 2, -1, -1):
+            # Time without the hand does not count, since a flick can hide it.
+            times = [time for time, _, _ in list(self._path)[start:]]
+            gap = max(np.diff(times))
+            hidden = gap if gap > LOST_TIME else 0
+            if times[-1] - times[0] - hidden > MAX_TIME:
+                return 0
+            if self._moved(start):
+                self._flicked_at = now
+                return self.side
+        return 0
+
+    def _lost(self, now: float) -> int:
+        """Catch flicks that start in view and blur out before moving far."""
+        if not self._path:
+            return 0
+        last, center, _ = self._path[-1]
+        if now - last > RESET_TIME:
+            self.reset()
+            return 0
+        if now - last < LOST_TIME or not self.side or last - self._flicked_at < COOLDOWN:
+            return 0
+        size = float(np.median([size for _, _, size in self._path]))
+        before = next(c for time, c, _ in self._path if last - time <= LOST_WINDOW)
+        if (center - before)[0] / size * self.side < LOST_DISTANCE:
+            return 0
+        self._flicked_at = now
+        return self.side

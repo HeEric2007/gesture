@@ -68,9 +68,9 @@ def test_flicking_the_thumb_skips_a_song(monkeypatch, distance, expected):
     songs = []
     monkeypatch.setattr(app, "next_song", lambda: songs.append("next"))
     monkeypatch.setattr(app, "previous_song", lambda: songs.append("previous"))
-    there = [distance * step / 6 for step in range(1, 7)]
+    there = [1.5 * distance * step / 6 for step in range(1, 7)]
     path = [0] * 20 + there + there[::-1] + [0] * 20
-    play(monkeypatch, [make_thumb(x) for x in path])
+    play(monkeypatch, [make_thumb(x, side=distance) for x in path])
     assert songs == [expected]
 
 

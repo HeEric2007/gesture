@@ -9,7 +9,7 @@ import cv2
 from gesture.flick import THUMB_TIP, FlickDetector
 from gesture.macos import ActionError, next_song, previous_song
 from gesture.memory import memory_mb
-from gesture.overlay import draw_hand, draw_message, draw_ready, draw_spin, draw_status
+from gesture.overlay import draw_flick, draw_hand, draw_message, draw_spin, draw_status
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
@@ -87,8 +87,8 @@ def run(
             draw_hand(frame, hand)
             if spin.pointing:
                 draw_spin(frame, hand.points[INDEX_TIP], spin.progress, spin.active)
-            elif flick.ready:
-                draw_ready(frame, hand.points[THUMB_TIP])
+            elif flick.side:
+                draw_flick(frame, hand.points[THUMB_TIP], flick.side)
         if start < message_until:
             draw_message(frame, message)
         found = f"{hand.side} hand" if hand else "No hand"

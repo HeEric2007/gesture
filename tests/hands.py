@@ -32,21 +32,20 @@ def circle(seconds, turns_per_second, radius=0.4):
         yield radius * math.cos(angle), radius * math.sin(angle)
 
 
-def make_thumb(x=0.0, y=0.0, tilt=0.0, tucked=False):
-    """A fist with the thumb pointing up, moved in palms and tilted in degrees."""
+def make_thumb(x=0.0, y=0.0, side=1, tucked=False):
+    """A fist with the thumb pointing right (1) or left (-1), moved in palms."""
     points = make_hand(straight=())
     wrist = points[0].copy()
     points[1:5] = wrist + np.array(
-        [(0.2, -0.35, 0), (0.4, -0.65, 0), (0.45, -1.0, 0), (0.45, -1.3, 0)]
+        [(0.2, -0.35, 0), (0.5, -0.6, 0), (0.9, -0.75, 0), (1.25, -0.8, 0)]
     ) * PALM
-    # A fist seen from the side: knuckles far from the wrist, fingertips folded back.
-    for finger, height in ((5, -0.6), (9, -0.4), (13, -0.2), (17, 0.0)):
+    # The fingers are folded, with the knuckles above the wrist.
+    for finger, base in ((5, 0.35), (9, 0.1), (13, -0.15), (17, -0.35)):
         points[finger : finger + 4] = wrist + np.array(
-            [(0.92, height, 0), (1.0, height, -0.35), (0.7, height, -0.4), (0.6, height, -0.2)]
+            [(base, -1, 0), (base, -1.1, -0.35), (base, -0.8, -0.4), (base, -0.7, -0.2)]
         ) * PALM
     if tucked:
-        points[4] = points[6] + (0, -5, 0)
-    angle = math.radians(tilt)
-    turn = np.array([(math.cos(angle), -math.sin(angle)), (math.sin(angle), math.cos(angle))])
-    points[:, :2] = (points[:, :2] - wrist[:2]) @ turn.T + wrist[:2] + np.array((x, y)) * PALM
+        points[4] = points[6] + (0, 5, 0)
+    points[:, 0] = wrist[0] + (points[:, 0] - wrist[0]) * side
+    points[:, :2] += np.array((x, y)) * PALM
     return points
