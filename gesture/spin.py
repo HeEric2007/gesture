@@ -11,12 +11,12 @@ from gesture.poses import is_pointing, palm_size
 INDEX_TIP = 8
 
 # Distances are in palm lengths, angles in degrees, times in seconds.
-MIN_STEP = 0.06  # ignore smaller movements as jitter
+MIN_STEP = 0.1  # ignore smaller movements as jitter
 MAX_TURN = 100  # a sharper turn is a change of direction, not a circle
-WINDOW = 1.8
+WINDOW = 2.5
 START_TURN = 330  # turning needed within the window before the spin counts
 KEEP_TURN = 100  # turning needed within the window to stay active
-MIN_CONSISTENCY = 0.95  # how much of the turning must go the same way
+MIN_CONSISTENCY = 0.9  # how much of the turning must go the same way
 IDLE_LIMIT = 0.4
 POSE_GRACE = 0.25  # motion blur can hide the hand for a few frames
 

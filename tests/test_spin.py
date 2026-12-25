@@ -20,12 +20,12 @@ def total_turn(path, noise=0.0, **hand):
     return total
 
 
-@pytest.mark.parametrize("speed", [0.6, 1.0, 2.0])
+@pytest.mark.parametrize("speed", [0.4, 0.6, 1.0, 2.0])
 @pytest.mark.parametrize("radius", [0.25, 0.5, 1.0])
 @pytest.mark.parametrize("direction", [1, -1])
 def test_circles_count_in_the_right_direction(speed, radius, direction):
-    total = total_turn(circle(4, speed * direction, radius), noise=1.0)
-    turned = 360 * 4 * speed * direction
+    total = total_turn(circle(6, speed * direction, radius), noise=1.0)
+    turned = 360 * 6 * speed * direction
     # Up to about one circle is spent starting the gesture.
     assert 0.5 < total / turned <= 1.0
 
