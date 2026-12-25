@@ -18,6 +18,9 @@ spin is controlling the volume. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 
+If a gesture is unreliable, add `--record` to save your hand's joint positions (never
+video) to `recordings/`, which is not committed to Git.
+
 To check that Python can control macOS:
 
     uv run python -m gesture.check

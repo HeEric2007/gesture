@@ -8,6 +8,7 @@ import cv2
 
 from gesture.macos import ActionError
 from gesture.overlay import draw_hand, draw_message, draw_spin, draw_status
+from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
 from gesture.volume import VolumeKnob
@@ -36,7 +37,9 @@ class RateCounter:
         return self.fps
 
 
-def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
+def run(
+    camera: cv2.VideoCapture, tracker: HandTracker, recorder: Recorder | None = None
+) -> None:
     rate = RateCounter()
     spin = SpinDetector()
     knob = VolumeKnob()
@@ -51,6 +54,8 @@ def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
         hand = tracker.find(frame, start)
         tracking_ms = (time.monotonic() - start) * 1000
 
+        if recorder:
+            recorder.add(start, hand.points if hand else None)
         turned = spin.update(hand.points if hand else None, start)
         if turned:
             try:
@@ -84,14 +89,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="gesture", description=__doc__)
     parser.add_argument("--camera", type=int, default=0, help="camera number (default: 0)")
     parser.add_argument("--cpu", action="store_true", help="track on the CPU, using less memory")
+    parser.add_argument(
+        "--record", action="store_true", help="save joint positions (never video) for tuning"
+    )
     args = parser.parse_args()
+    recorder = Recorder() if args.record else None
 
     with HandTracker(use_gpu=not args.cpu) as tracker:
         camera = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
         try:
             camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-            run(camera, tracker)
+            run(camera, tracker, recorder)
         except RuntimeError as error:
             print(error, file=sys.stderr)
             return 1
@@ -100,6 +109,8 @@ def main() -> int:
         finally:
             camera.release()
             cv2.destroyAllWindows()
+            if recorder and (path := recorder.save()):
+                print(f"Saved joint positions to {path}")
     return 0
 
 
