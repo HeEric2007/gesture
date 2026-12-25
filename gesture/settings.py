@@ -25,7 +25,7 @@ CHOICES = {
     "pinch": _SIDEWAYS,
     "three": _ONCE,
     "fist": _ONCE,
-    "peace": {"pause": "Pause or resume gestures"} | _NOTHING,
+    "peace": {"pause": "Pause or resume"} | _NOTHING,
 }
 RANGES = {"volume_per_circle": (0.02, 0.2), "hold_seconds": (0.2, 1.5)}
 
