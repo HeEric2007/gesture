@@ -28,10 +28,16 @@ def draw_hand(frame: np.ndarray, hand: Hand) -> None:
         cv2.circle(frame, point, 5, _JOINT_COLOR, -1, cv2.LINE_AA)
 
 
-def draw_spin(frame: np.ndarray, tip: np.ndarray, progress: float, active: bool) -> None:
-    """Ring the fingertip, filling in the direction of the spin until it starts."""
+def draw_ready(frame: np.ndarray, tip: np.ndarray) -> None:
+    """Ring a fingertip to show that its gesture can start."""
     center = (round(tip[0]), round(tip[1]))
     cv2.circle(frame, center, 38, _RING_COLOR, 3, cv2.LINE_AA)
+
+
+def draw_spin(frame: np.ndarray, tip: np.ndarray, progress: float, active: bool) -> None:
+    """Ring the fingertip, filling in the direction of the spin until it starts."""
+    draw_ready(frame, tip)
+    center = (round(tip[0]), round(tip[1]))
     if active:
         cv2.circle(frame, center, 38, _ACTIVE_COLOR, 8, cv2.LINE_AA)
     elif progress:

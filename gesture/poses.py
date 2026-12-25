@@ -29,3 +29,13 @@ def is_pointing(points: np.ndarray) -> bool:
     index = straightness(points, INDEX)
     curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
     return index > 0.4 and curled < 0.5 and straightness(points, MIDDLE) < max(index, 0.8)
+
+
+def is_thumb_out(points: np.ndarray) -> bool:
+    """A fist with the thumb held away from it."""
+    fingers = [straightness(points, finger) for finger in (INDEX, MIDDLE, RING, LITTLE)]
+    if fingers[0] > 0.5 or sum(fingers) / 4 > 0.3:
+        return False
+    fist = points[INDEX : INDEX + 4]
+    gap = np.linalg.norm(fist - points[4], axis=1).min()
+    return bool(gap > 0.35 * palm_size(points))

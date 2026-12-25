@@ -6,9 +6,10 @@ import time
 
 import cv2
 
-from gesture.macos import ActionError
+from gesture.flick import THUMB_TIP, FlickDetector
+from gesture.macos import ActionError, next_song, previous_song
 from gesture.memory import memory_mb
-from gesture.overlay import draw_hand, draw_message, draw_spin, draw_status
+from gesture.overlay import draw_hand, draw_message, draw_ready, draw_spin, draw_status
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
@@ -45,6 +46,7 @@ def run(
     rate = RateCounter()
     spin = SpinDetector()
     knob = VolumeKnob()
+    flick = FlickDetector()
     message, message_until = "", 0.0
     memory_checked = 0.0
     while True:
@@ -64,20 +66,29 @@ def run(
 
         if recorder:
             recorder.add(start, hand.points if hand else None)
-        turned = spin.update(hand.points if hand else None, start)
-        if turned:
-            try:
-                message = f"Volume {knob.turn(turned):.0%}"
-            except ActionError as error:
-                message = str(error)
-            message_until = start + MESSAGE_SECONDS
-        elif not spin.active:
+        points = hand.points if hand else None
+        turned = spin.update(points, start)
+        flicked = flick.update(points, start)
+        if not spin.active:
             knob.release()
+        result = None
+        try:
+            if turned:
+                result = f"Volume {knob.turn(turned):.0%}"
+            elif flicked and not spin.active:
+                (next_song if flicked > 0 else previous_song)()
+                result = "Next song" if flicked > 0 else "Previous song"
+        except ActionError as error:
+            result = str(error)
+        if result:
+            message, message_until = result, start + MESSAGE_SECONDS
 
         if hand:
             draw_hand(frame, hand)
             if spin.pointing:
                 draw_spin(frame, hand.points[INDEX_TIP], spin.progress, spin.active)
+            elif flick.ready:
+                draw_ready(frame, hand.points[THUMB_TIP])
         if start < message_until:
             draw_message(frame, message)
         found = f"{hand.side} hand" if hand else "No hand"

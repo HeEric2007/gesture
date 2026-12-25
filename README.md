@@ -5,7 +5,7 @@ Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
 
 ## Status
 
-Step 3 of 5: hand tracking and the volume gesture work. The rest are next.
+Step 3 of 5: hand tracking, volume, and song skipping work. The rest are next.
 
     uv sync
     uv run python -m gesture
@@ -14,7 +14,11 @@ This shows your webcam with the tracked hand drawn on it. Point your index finge
 circle it clockwise to raise the volume, or counterclockwise to lower it. The first
 circle or so starts the gesture, then each full circle is 6%. The ring around your fingertip
 appears when pointing is recognized, fills as you circle, and turns green once the
-spin is controlling the volume. Press q or Esc to quit.
+spin is controlling the volume.
+
+To skip songs, make a fist with your thumb out and hold it still until a ring appears
+around your thumb. Then flick it right for the next song or left for the previous one.
+Bringing your hand back does not count as another flick. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 

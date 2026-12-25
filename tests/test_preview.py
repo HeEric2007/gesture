@@ -5,7 +5,7 @@ from gesture import __main__ as app
 from gesture import macos, overlay
 from gesture.memory import memory_mb
 from gesture.tracking import Hand
-from hands import circle, make_hand
+from hands import circle, make_hand, make_thumb
 
 
 def test_rate_counter_settles_on_the_frame_rate():
@@ -33,32 +33,45 @@ def test_camera_failure_is_explained():
         app.run(NoCamera(), tracker=None)
 
 
-def test_spinning_a_finger_raises_the_volume(monkeypatch):
-    levels = [0.5]
-    monkeypatch.setattr(macos, "get_volume", lambda: levels[-1])
-    monkeypatch.setattr(macos, "set_volume", levels.append)
-    path = list(circle(3, 1))
-    frames = iter(range(len(path)))
-    now = {"frame": 0}
+def play(monkeypatch, hands):
+    """Run the app on a list of hands, one per frame."""
+    now = {"frame": -1}
 
     class Camera:
         def read(self):
-            now["frame"] = next(frames)
+            now["frame"] += 1
             return True, np.zeros((720, 1280, 3), np.uint8)
 
     class Tracker:
         def find(self, frame, seconds):
-            return Hand(make_hand(path[now["frame"]]), "Right")
+            return Hand(hands[now["frame"]], "Right")
 
     monkeypatch.setattr(app.time, "monotonic", lambda: now["frame"] / 30)
     monkeypatch.setattr(app.cv2, "imshow", lambda name, frame: None)
     monkeypatch.setattr(app.cv2, "getWindowProperty", lambda *args: 1)
-    last = len(path) - 1
+    last = len(hands) - 1
     monkeypatch.setattr(app.cv2, "waitKey", lambda ms: 27 if now["frame"] == last else -1)
-
     app.run(Camera(), Tracker())
+
+
+def test_spinning_a_finger_raises_the_volume(monkeypatch):
+    levels = [0.5]
+    monkeypatch.setattr(macos, "get_volume", lambda: levels[-1])
+    monkeypatch.setattr(macos, "set_volume", levels.append)
+    play(monkeypatch, [make_hand(offset) for offset in circle(3, 1)])
     assert 0.55 < levels[-1] < 0.65
     assert levels == sorted(levels)
+
+
+@pytest.mark.parametrize(("distance", "expected"), [(1, "next"), (-1, "previous")])
+def test_flicking_the_thumb_skips_a_song(monkeypatch, distance, expected):
+    songs = []
+    monkeypatch.setattr(app, "next_song", lambda: songs.append("next"))
+    monkeypatch.setattr(app, "previous_song", lambda: songs.append("previous"))
+    there = [distance * step / 6 for step in range(1, 7)]
+    path = [0] * 20 + there + there[::-1] + [0] * 20
+    play(monkeypatch, [make_thumb(x) for x in path])
+    assert songs == [expected]
 
 
 def test_stops_when_using_too_much_memory(monkeypatch):
