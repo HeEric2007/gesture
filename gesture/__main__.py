@@ -7,11 +7,12 @@ import time
 import cv2
 
 from gesture.flick import THUMB_TIP, FlickDetector
-from gesture.macos import ActionError, next_song, previous_song
+from gesture.macos import ActionError, next_song, next_tab, previous_song, previous_tab
 from gesture.memory import memory_mb
 from gesture.overlay import draw_flick, draw_hand, draw_message, draw_spin, draw_status
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
+from gesture.swipe import SwipeDetector
 from gesture.tracking import HandTracker
 from gesture.volume import VolumeKnob
 
@@ -47,6 +48,7 @@ def run(
     spin = SpinDetector()
     knob = VolumeKnob()
     flick = FlickDetector()
+    swipe = SwipeDetector()
     message, message_until = "", 0.0
     memory_checked = 0.0
     while True:
@@ -69,6 +71,7 @@ def run(
         points = hand.points if hand else None
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
+        swiped = swipe.update(points, start)
         if not spin.active:
             knob.release()
         result = None
@@ -78,6 +81,9 @@ def run(
             elif flicked and not spin.active:
                 (next_song if flicked > 0 else previous_song)()
                 result = "Next song" if flicked > 0 else "Previous song"
+            elif swiped and not spin.active:
+                (next_tab if swiped > 0 else previous_tab)()
+                result = "Next tab" if swiped > 0 else "Previous tab"
         except ActionError as error:
             result = str(error)
         if result:
@@ -85,7 +91,10 @@ def run(
 
         if hand:
             draw_hand(frame, hand)
-            if spin.pointing:
+            if swipe.ready:
+                draw_flick(frame, hand.points[INDEX_TIP], 1)
+                draw_flick(frame, hand.points[INDEX_TIP], -1)
+            elif spin.pointing:
                 draw_spin(frame, hand.points[INDEX_TIP], spin.progress, spin.active)
             elif flick.side:
                 draw_flick(frame, hand.points[THUMB_TIP], flick.side)

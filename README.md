@@ -5,7 +5,8 @@ Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
 
 ## Status
 
-Step 3 of 5: hand tracking, volume, and song skipping work. The rest are next.
+Step 3 of 5: hand tracking, volume, song skipping, and tab switching work. The
+rest are next.
 
     uv sync
     uv run python -m gesture
@@ -18,7 +19,11 @@ spin is controlling the volume.
 
 To skip songs, make a fist with your thumb pointing right for the next song or left for
 the previous one. When an arrow appears, flick your hand quickly the way it points.
-Bringing your hand back does not count as another flick. Press q or Esc to quit.
+Bringing your hand back does not count as another flick.
+
+To switch tabs, hold up your index and middle fingers. When arrows appear on both sides,
+swipe right for the next tab or left for the previous one. This works in whichever app is
+in front, so click your browser first. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 

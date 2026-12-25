@@ -4,6 +4,7 @@ import pytest
 from gesture import __main__ as app
 from gesture import macos, overlay
 from gesture.memory import memory_mb
+from gesture.poses import INDEX, MIDDLE
 from gesture.tracking import Hand
 from hands import circle, make_hand, make_thumb
 
@@ -72,6 +73,17 @@ def test_flicking_the_thumb_skips_a_song(monkeypatch, distance, expected):
     path = [0] * 20 + there + there[::-1] + [0] * 20
     play(monkeypatch, [make_thumb(x, side=distance) for x in path])
     assert songs == [expected]
+
+
+@pytest.mark.parametrize(("distance", "expected"), [(1, "next"), (-1, "previous")])
+def test_swiping_two_fingers_switches_tabs(monkeypatch, distance, expected):
+    tabs = []
+    monkeypatch.setattr(app, "next_tab", lambda: tabs.append("next"))
+    monkeypatch.setattr(app, "previous_tab", lambda: tabs.append("previous"))
+    there = [1.5 * distance * step / 6 for step in range(1, 7)]
+    path = [0] * 20 + there + there[::-1] + [0] * 20
+    play(monkeypatch, [make_hand((x, 0), straight=(INDEX, MIDDLE)) for x in path])
+    assert tabs == [expected]
 
 
 def test_stops_when_using_too_much_memory(monkeypatch):

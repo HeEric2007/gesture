@@ -39,3 +39,10 @@ def is_thumb_out(points: np.ndarray) -> bool:
     fist = points[INDEX : INDEX + 4]
     gap = np.linalg.norm(fist - points[4], axis=1).min()
     return bool(gap > 0.35 * palm_size(points))
+
+
+def is_two_fingers(points: np.ndarray) -> bool:
+    """Index and middle fingers out, with the ring and little fingers curled."""
+    out = min(straightness(points, INDEX), straightness(points, MIDDLE))
+    curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
+    return out > 0.6 and curled < 0.4

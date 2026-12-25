@@ -1,21 +1,12 @@
-import math
-
 import numpy as np
 import pytest
 
 from gesture.flick import FlickDetector
 from gesture.poses import is_thumb_out
-from hands import FPS, circle, make_hand, make_thumb
+from hands import FPS, circle, make_hand, make_thumb, move
 
 REST = (0, 0)
 LOST = None
-
-
-def move(start, end, seconds):
-    frames = max(1, round(seconds * FPS))
-    for frame in range(1, frames + 1):
-        share = (1 - math.cos(math.pi * frame / frames)) / 2
-        yield tuple(a + (b - a) * share for a, b in zip(start, end))
 
 
 def play(positions, side=1, noise=1.5, glitches=(), **hand):

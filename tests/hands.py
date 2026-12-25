@@ -49,3 +49,10 @@ def make_thumb(x=0.0, y=0.0, side=1, tucked=False):
     points[:, 0] = wrist[0] + (points[:, 0] - wrist[0]) * side
     points[:, :2] += np.array((x, y)) * PALM
     return points
+
+
+def move(start, end, seconds):
+    frames = max(1, round(seconds * FPS))
+    for frame in range(1, frames + 1):
+        share = (1 - math.cos(math.pi * frame / frames)) / 2
+        yield tuple(a + (b - a) * share for a, b in zip(start, end))
