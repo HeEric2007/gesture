@@ -25,6 +25,7 @@ from gesture.tracking import Hand
 from gesture.volume import VolumeKnob
 
 PAUSE_EXTRA = 0.2  # pausing takes a slightly longer hold than other actions
+FIST_MOVE = 0.15  # a busy hand often looks like a fist, but a real one is held this still
 
 MESSAGES = {
     "play_pause": "Play/pause",
@@ -50,7 +51,7 @@ class Controller:
         self._pinch = PinchDetector()
         self._snap = SnapDetector()
         self._three = HoldDetector(is_three_fingers, 0, is_closed_fist)
-        self._fist = HoldDetector(is_closed_fist, 0, is_opened)
+        self._fist = HoldDetector(is_closed_fist, 0, is_opened, FIST_MOVE)
         self._peace = HoldDetector(is_peace_sign, 0, is_closed_fist)
         self.apply(settings)
 

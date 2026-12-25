@@ -21,10 +21,12 @@ class HoldDetector:
         shape: Callable[[np.ndarray], bool],
         seconds: float,
         released: Callable[[np.ndarray], bool] | None = None,
+        max_move: float = MAX_MOVE,
     ) -> None:
         """`released` tells a deliberate change of shape from a misread frame."""
         self._shape = shape
         self._released = released
+        self._max_move = max_move
         self.seconds = seconds
         self.reset()
 
@@ -52,7 +54,7 @@ class HoldDetector:
 
         self._matched_at = now
         place = np.median(points[:, :2], axis=0)
-        moved = np.linalg.norm(place - self._place) > MAX_MOVE * palm_size(points)
+        moved = np.linalg.norm(place - self._place) > self._max_move * palm_size(points)
         if self._start is None or away > GRACE or moved:
             self._start, self._place = now, place
         if self._counted:

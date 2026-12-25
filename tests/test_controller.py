@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from gesture import macos
@@ -102,6 +104,13 @@ def test_two_fingers_together_do_not_pause(monkeypatch, angle):
     monkeypatch.setattr(macos, "play_pause", lambda: pressed.append(True))
     play([make_peace(angle)] * 40 + [make_thumb(tucked=True)] * 20)
     assert pressed == [True]
+
+
+def test_a_closed_hand_that_keeps_moving_does_nothing(done):
+    fist = make_thumb(tucked=True)
+    shifts = [0.2 * PALM * math.sin(2 * math.pi * 3 * frame / 30) for frame in range(90)]
+    assert play([fist + (0, shift, 0) for shift in shifts]) == []
+    assert play([fist + (0, shift / 10, 0) for shift in shifts]) == ["Play/pause"]
 
 
 def test_snapping_switches_apps_and_nothing_else(done):
