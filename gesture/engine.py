@@ -20,11 +20,26 @@ MESSAGE_SECONDS = 1.2
 CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
-    "Could not get a picture from the camera. Allow the app you are running this from "
-    "in System Settings > Privacy & Security > Camera, then quit and reopen it. "
+    "Could not get a picture from the camera. Allow Gesture, or the app you started it "
+    "from, in System Settings > Privacy & Security > Camera, then quit and reopen it. "
     "If you have more than one camera, try --camera 1."
 )
 _NOT_ASKED, _ALLOWED = 0, 3  # AVAuthorizationStatus
+
+objc.registerMetaDataForSelector(
+    b"AVCaptureDevice",
+    b"requestAccessForMediaType:completionHandler:",
+    {
+        "arguments": {
+            3: {
+                "callable": {
+                    "retval": {"type": b"v"},
+                    "arguments": {0: {"type": b"^v"}, 1: {"type": b"Z"}},
+                }
+            }
+        }
+    },
+)
 
 
 class RateCounter:
@@ -42,9 +57,23 @@ class RateCounter:
         return self.fps
 
 
+def _capture_device():
+    objc.loadBundle(
+        "AVFoundation",
+        {},
+        "/System/Library/Frameworks/AVFoundation.framework",
+        scan_classes=False,
+    )
+    return objc.lookUpClass("AVCaptureDevice")
+
+
 def camera_permission() -> int:
-    objc.loadBundle("AVFoundation", {}, "/System/Library/Frameworks/AVFoundation.framework")
-    return objc.lookUpClass("AVCaptureDevice").authorizationStatusForMediaType_("vide")
+    return _capture_device().authorizationStatusForMediaType_("vide")
+
+
+def ask_for_camera() -> None:
+    """Show the macOS camera question. The answer appears in camera_permission()."""
+    _capture_device().requestAccessForMediaType_completionHandler_("vide", lambda _: None)
 
 
 def open_camera(number: int) -> cv2.VideoCapture:
@@ -90,16 +119,10 @@ class Engine:
         if self.is_on:
             return
         self.error = None
-        permission = camera_permission()
-        if permission not in (_NOT_ASKED, _ALLOWED):
-            self.error = CAMERA_HELP
-            return
         if self._thread:  # still closing the camera from last time
             self._thread.join(timeout=10)
-        # macOS can only show its camera question from the main thread.
-        camera = open_camera(self._number) if permission == _NOT_ASKED else None
         self._stopping.clear()
-        self._thread = threading.Thread(target=self._work, args=(camera,), daemon=True)
+        self._thread = threading.Thread(target=self._work, daemon=True)
         self._thread.start()
 
     def stop(self, wait: bool = True) -> None:
@@ -122,10 +145,22 @@ class Engine:
         while not self._changes.empty():
             self._changes.get()()
 
-    def _work(self, camera: cv2.VideoCapture | None) -> None:
+    def _wait_for_permission(self) -> None:
+        if camera_permission() == _NOT_ASKED:
+            ask_for_camera()
+        while camera_permission() == _NOT_ASKED and not self._stopping.is_set():
+            time.sleep(0.2)
+        if camera_permission() not in (_NOT_ASKED, _ALLOWED):
+            raise RuntimeError(CAMERA_HELP)
+
+    def _work(self) -> None:
+        camera = None
         try:
+            self._wait_for_permission()
+            if self._stopping.is_set():
+                return
             with HandTracker() as tracker:
-                camera = camera or open_camera(self._number)
+                camera = open_camera(self._number)
                 self._controller.reset()
                 self._watch(camera, tracker)
         except Exception as error:  # shown to the user instead of stopping silently

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import AppKit
 
-from gesture import icons, ui
+from gesture import icons, login, ui
 from gesture.settings import CHOICES, RANGES, Settings, save
 
 WIDTH = 500
@@ -60,7 +60,7 @@ class SettingsWindow:
             _heading("Feel"),
             _card([self._slider_row(name) for name in SLIDERS] + [
                 _row(None, "Show actions in the menu bar", "For example “Next song”", self.messages)
-            ]),
+            ] + self._login_rows()),
             _footer(_button("Show Camera", lambda _: on_camera()), self.reset),
         ])
         content.setOrientation_(AppKit.NSUserInterfaceLayoutOrientationVertical)
@@ -103,6 +103,21 @@ class SettingsWindow:
         self._hand.setContentTintColor_(color)
         self._status.setStringValue_(text)
         self._status.setToolTip_(text)
+
+    def _login_rows(self) -> list[AppKit.NSView]:
+        if not login.is_app():
+            return []
+        self.login = ui.Switch.alloc().init()
+        self.login.setAccessibilityLabel_("Open at login")
+        self.login.setState_(int(login.opens_at_login()))
+        ui.connect(self.login, self._login_changed)
+        return [_row(None, "Open at login", "Start Gesture when you log in", self.login)]
+
+    def _login_changed(self, switch: ui.Switch) -> None:
+        problem = login.set_open_at_login(bool(switch.state()))
+        switch.setState_(int(login.opens_at_login()))
+        if problem:
+            ui.explain("Could not change “Open at login”", problem)
 
     # --- Rows ---------------------------------------------------------------
 

@@ -47,7 +47,10 @@ def main() -> int:
         sys.stdout.flush()
 
     print("Gesture is in the menu bar. Click the hand icon to pause it or quit.")
-    menubar.run(engine, saved, finish)
+    is_first_run = not settings.PATH.exists()
+    if is_first_run:
+        settings.save(saved)
+    menubar.run(engine, saved, finish, is_first_run)
     return 0
 
 

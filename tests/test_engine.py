@@ -153,7 +153,28 @@ def test_missed_pictures_do_not_stop_it(engine, camera):
 def test_denied_camera_access_is_explained(engine, monkeypatch):
     monkeypatch.setattr(engine_module, "camera_permission", lambda: 2)
     engine.start()
-    assert not engine.is_on and "Privacy & Security > Camera" in engine.error
+    wait_for(lambda: engine.error)
+    assert "Privacy & Security > Camera" in engine.error
+    wait_for(lambda: not engine.is_on)
+
+
+def test_waits_while_macos_asks_about_the_camera(engine, monkeypatch):
+    answer, asked = {"permission": 0}, []
+    monkeypatch.setattr(engine_module, "camera_permission", lambda: answer["permission"])
+    monkeypatch.setattr(engine_module, "ask_for_camera", lambda: asked.append(True))
+    engine.start()
+    time.sleep(0.3)
+    assert engine.is_on and not engine.watching and asked == [True]
+    answer["permission"] = 3
+    wait_for(lambda: engine.watching)
+
+
+def test_can_be_turned_off_while_macos_asks(engine, monkeypatch):
+    monkeypatch.setattr(engine_module, "camera_permission", lambda: 0)
+    monkeypatch.setattr(engine_module, "ask_for_camera", lambda: None)
+    engine.start()
+    engine.stop()
+    assert not engine.is_on and engine.error is None
 
 
 def test_stops_when_using_too_much_memory(engine, monkeypatch):

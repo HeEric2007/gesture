@@ -105,6 +105,14 @@ def symbol(name: str, size: float, description: str = "") -> AppKit.NSImage:
     return image.imageWithSymbolConfiguration_(style)
 
 
+def explain(title: str, text: str) -> None:
+    alert = AppKit.NSAlert.alloc().init()
+    alert.setMessageText_(title)
+    alert.setInformativeText_(text)
+    AppKit.NSApp.activateIgnoringOtherApps_(True)
+    alert.runModal()
+
+
 def bring_forward(window: AppKit.NSWindow) -> None:
     AppKit.NSApp.activateIgnoringOtherApps_(True)
     window.makeKeyAndOrderFront_(None)

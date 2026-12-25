@@ -31,21 +31,25 @@ MacBook Pro with macOS 26.
 ```
 git clone https://github.com/HeEric2007/gesture.git
 cd gesture
-uv run python -m gesture
+uv run python -m gesture.install
 ```
 
-The first start downloads the hand tracking model (8 MB). After that, Gesture works without
-internet.
+Then open **Gesture** from Applications or Spotlight, like any other app. The first start
+takes a little longer.
+
+Installing downloads everything Gesture needs. After that, it works without internet. To
+update, quit Gesture, run `git pull` and install it again. To remove it, add `--remove` to the
+install command.
 
 ### Permissions
 
-macOS asks for two permissions. Give them to the app you start Gesture from, such as
-Terminal, in **System Settings > Privacy & Security**:
+macOS asks for two permissions. Allow both for Gesture in **System Settings > Privacy &
+Security**:
 
 - **Camera**, to see your hand.
 - **Accessibility**, to press the song and tab keys for you.
 
-Then quit that app completely and open it again.
+Then quit Gesture from its menu and open it again.
 
 ## Use
 
@@ -59,8 +63,8 @@ Gesture lives in the menu bar. The icon shows what it is doing:
 | <img src="docs/images/menubar-off.png" height="26" alt="Crossed-out hand"> | Off: the camera is off too |
 | <img src="docs/images/menubar-problem.png" height="26" alt="Crossed-out hand, red dot"> | Stopped by a problem: choose **What Happened…** |
 
-Click it to turn Gesture off, pause it, open the settings, or see the camera. Gesture runs
-until you quit it or close the Terminal window you started it from.
+Click it to turn Gesture off, pause it, open the settings, or see the camera. To start Gesture
+by itself when you log in, turn on **Open at login** in the settings.
 
 **Tips**
 
@@ -103,11 +107,15 @@ Gesture off turns the camera off.
 
 ```
 uv run pytest                          # run the tests
+uv run python -m gesture               # run without installing
 uv run python -m gesture --camera 1    # use another camera
 uv run python -m gesture --record      # save hand positions for tuning
 uv run python -m gesture.check         # check that Python can control macOS
 uv run python docs/make_images.py      # redraw the pictures above
 ```
+
+Run from Terminal, Gesture uses the permissions of Terminal instead. Quit the app first, since
+only one copy can run.
 
 `--record` saves the 21 points of each picture, never the picture itself, to `recordings/`
 when you quit. Git ignores that folder, and you can delete it at any time.

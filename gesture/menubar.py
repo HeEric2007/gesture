@@ -82,11 +82,7 @@ class MenuBar:
         self._engine.set_paused(not self._engine.paused)
 
     def _explain(self) -> None:
-        alert = AppKit.NSAlert.alloc().init()
-        alert.setMessageText_("Gesture stopped")
-        alert.setInformativeText_(self._engine.error or "")
-        AppKit.NSApp.activateIgnoringOtherApps_(True)
-        alert.runModal()
+        ui.explain("Gesture stopped", self._engine.error or "")
 
     def _allow_keyboard(self, _) -> None:
         macos.request_key_access()
@@ -158,6 +154,13 @@ class AppDelegate(AppKit.NSObject):
             center.addObserver_selector_name_object_(self, selector, name, None)
         if not macos.can_send_keys():
             macos.request_key_access()
+        if self.is_first_run:
+            self.menubar.window.show()
+
+    def applicationShouldHandleReopen_hasVisibleWindows_(self, _, has_windows):
+        """Opening the app again shows the settings, since it has no Dock icon."""
+        self.menubar.window.show()
+        return False
 
     def macWillSleep_(self, _):
         self.was_on = self.engine.is_on
@@ -173,13 +176,14 @@ class AppDelegate(AppKit.NSObject):
         self.finish()
 
 
-def run(engine: Engine, settings: Settings, finish) -> None:
+def run(engine: Engine, settings: Settings, finish, is_first_run: bool = False) -> None:
     """Show the menu bar icon until the user quits, then call finish()."""
     app = AppKit.NSApplication.sharedApplication()
     app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
     app.setMainMenu_(_main_menu())
     delegate = AppDelegate.alloc().init()
     delegate.engine, delegate.settings, delegate.finish = engine, settings, finish
+    delegate.is_first_run = is_first_run
     app.setDelegate_(delegate)
     for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(name, lambda *_: app.terminate_(None))

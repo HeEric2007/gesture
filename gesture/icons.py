@@ -1,6 +1,9 @@
 """Draw a small hand in each gesture's shape."""
 
 import math
+import subprocess
+import tempfile
+from pathlib import Path
 
 import AppKit
 
@@ -80,3 +83,51 @@ def tile(gesture: str, size: float) -> AppKit.NSImage:
         return True
 
     return AppKit.NSImage.imageWithSize_flipped_drawingHandler_((size, size), False, draw)
+
+
+def _draw_app_icon(size: int) -> None:
+    """A white hand on a blue square, with the margins macOS expects."""
+    margin, side = size * 0.1, size * 0.8
+    shape = AppKit.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+        ((margin, margin), (side, side)), side * 0.225, side * 0.225
+    )
+    light = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(0.35, 0.68, 1.0, 1)
+    dark = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(0.05, 0.36, 0.93, 1)
+    AppKit.NSGradient.alloc().initWithStartingColor_endingColor_(
+        light, dark
+    ).drawInBezierPath_angle_(shape, -90)
+    style = AppKit.NSImageSymbolConfiguration.configurationWithPointSize_weight_(
+        size * 0.46, AppKit.NSFontWeightMedium
+    ).configurationByApplyingConfiguration_(
+        AppKit.NSImageSymbolConfiguration.configurationWithPaletteColors_(
+            [AppKit.NSColor.whiteColor()]
+        )
+    )
+    hand = AppKit.NSImage.imageWithSystemSymbolName_accessibilityDescription_(
+        "hand.raised.fill", None
+    ).imageWithSymbolConfiguration_(style)
+    width, height = hand.size()
+    hand.drawInRect_((((size - width) / 2, (size - height) / 2), (width, height)))
+
+
+def save_app_icon(path: Path) -> None:
+    """Write the app icon in every size macOS uses."""
+    with tempfile.TemporaryDirectory(suffix=".iconset") as folder:
+        for points in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                size = points * scale
+                bitmap = AppKit.NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
+                    None, size, size, 8, 4, True, False, AppKit.NSDeviceRGBColorSpace, 0, 0
+                )
+                AppKit.NSGraphicsContext.saveGraphicsState()
+                AppKit.NSGraphicsContext.setCurrentContext_(
+                    AppKit.NSGraphicsContext.graphicsContextWithBitmapImageRep_(bitmap)
+                )
+                _draw_app_icon(size)
+                AppKit.NSGraphicsContext.restoreGraphicsState()
+                name = f"icon_{points}x{points}{'@2x' if scale == 2 else ''}.png"
+                data = bitmap.representationUsingType_properties_(
+                    AppKit.NSBitmapImageFileTypePNG, {}
+                )
+                data.writeToFile_atomically_(str(Path(folder) / name), True)
+        subprocess.run(["/usr/bin/iconutil", "-c", "icns", folder, "-o", str(path)], check=True)
