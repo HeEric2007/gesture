@@ -138,6 +138,14 @@ def test_a_peace_sign_pauses_and_resumes(monkeypatch):
     assert pressed == [True]
 
 
+@pytest.mark.parametrize(("angle", "little"), [(15, 0), (25, 0.2), (40, 0)])
+def test_a_relaxed_peace_sign_pauses(monkeypatch, angle, little):
+    pressed = []
+    monkeypatch.setattr(app, "play_pause", lambda: pressed.append(True))
+    play(monkeypatch, [make_peace(angle, little)] * 25 + [make_thumb(tucked=True)] * 20)
+    assert pressed == []
+
+
 @pytest.mark.parametrize("angle", [0, 10, 90])
 def test_two_fingers_together_do_not_pause(monkeypatch, angle):
     pressed = []

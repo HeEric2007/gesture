@@ -36,7 +36,7 @@ from gesture.volume import VolumeKnob
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
 HOLD_SECONDS = 0.4
-PAUSE_SECONDS = 0.8
+PAUSE_SECONDS = 0.6
 CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
@@ -71,7 +71,7 @@ def run(
     pinch = PinchDetector()
     three = HoldDetector(is_three_fingers, HOLD_SECONDS, is_closed_fist)
     fist = HoldDetector(is_closed_fist, HOLD_SECONDS, is_opened)
-    peace = HoldDetector(is_peace_sign, PAUSE_SECONDS)
+    peace = HoldDetector(is_peace_sign, PAUSE_SECONDS, is_closed_fist)
     paused = False
     message, message_until = "", 0.0
     memory_checked = 0.0
@@ -98,7 +98,7 @@ def run(
         if recorder:
             recorder.add(start, hand.points if hand else None)
         points = hand.points if hand else None
-        if peace.update(points, start) and not spin.active:
+        if peace.update(None if spin.active else points, start):
             paused = not paused
             message, message_until = "Paused" if paused else "Resumed", start + MESSAGE_SECONDS
             for detector in (spin, flick, pinch, three, fist):

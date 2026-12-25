@@ -26,9 +26,10 @@ def make_hand(tip_offset=(0, 0), straight=(INDEX,), palm=PALM):
     return points
 
 
-def make_peace(angle=25):
-    """Index and middle fingers up, this many degrees apart."""
+def make_peace(angle=25, little=0.0):
+    """Index and middle fingers up, this many degrees apart, little finger raised this much."""
     points = make_hand(straight=(INDEX, MIDDLE))
+    points[19:21, 1] -= little * PALM
     turn = math.radians(angle)
     turned = np.array([(math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))])
     finger = points[MIDDLE : MIDDLE + 4, :2]

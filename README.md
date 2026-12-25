@@ -54,4 +54,4 @@ media keys. Quit and reopen that app afterwards.
 | Pinch thumb and index finger, drag right / left | Next / previous tab |
 | Three fingers up, hold | Open Claude in Google Chrome |
 | Fist with thumb tucked in, hold | Play / pause |
-| Peace sign (fingers spread), hold for 1 second | Pause / resume tracking |
+| Peace sign (fingers spread), hold | Pause / resume tracking |

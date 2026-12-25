@@ -4,7 +4,7 @@ import numpy as np
 
 INDEX, MIDDLE, RING, LITTLE = 5, 9, 13, 17  # first joint of each finger
 THUMB_TIP, INDEX_TIP = 4, 8
-PEACE_ANGLES = (16, 60)  # degrees between the fingers; more than this is a misread finger
+PEACE_ANGLES = (12, 60)  # degrees between the fingers; more than this is a misread finger
 
 
 def palm_size(points: np.ndarray) -> float:
@@ -43,13 +43,6 @@ def is_thumb_out(points: np.ndarray) -> bool:
     return bool(gap > 0.35 * palm_size(points))
 
 
-def is_two_fingers(points: np.ndarray) -> bool:
-    """Index and middle fingers out, with the ring and little fingers curled."""
-    out = min(straightness(points, INDEX), straightness(points, MIDDLE))
-    curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
-    return out > 0.6 and curled < 0.4
-
-
 def fingertip_reach(points: np.ndarray) -> np.ndarray:
     """How far each fingertip is from the wrist, from index to little finger."""
     tips = points[[INDEX + 3, MIDDLE + 3, RING + 3, LITTLE + 3], :2]
@@ -81,11 +74,17 @@ def is_opened(points: np.ndarray) -> bool:
 
 
 def is_peace_sign(points: np.ndarray) -> bool:
-    """Index and middle fingers up and spread apart."""
+    """Index and middle fingers up and spread apart, with the others down.
+
+    The ring and little fingers rarely curl fully, so they only have to stay low.
+    """
+    reach = fingertip_reach(points)
+    if min(straightness(points, INDEX), straightness(points, MIDDLE)) < 0.7:
+        return False
+    if min(reach[:2]) < 1.4 or max(reach[2:]) > 1.3:
+        return False
     index = points[INDEX + 3, :2] - points[INDEX, :2]
     middle = points[MIDDLE + 3, :2] - points[MIDDLE, :2]
-    size = np.linalg.norm(index) * np.linalg.norm(middle)
-    if not is_two_fingers(points) or not size:
-        return False
-    angle = np.degrees(np.arccos(np.clip(index @ middle / size, -1, 1)))
+    cosine = index @ middle / (np.linalg.norm(index) * np.linalg.norm(middle))
+    angle = np.degrees(np.arccos(np.clip(cosine, -1, 1)))
     return bool(PEACE_ANGLES[0] < angle < PEACE_ANGLES[1])
