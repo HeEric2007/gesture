@@ -26,6 +26,16 @@ def make_hand(tip_offset=(0, 0), straight=(INDEX,), palm=PALM):
     return points
 
 
+def make_peace(angle=25):
+    """Index and middle fingers up, this many degrees apart."""
+    points = make_hand(straight=(INDEX, MIDDLE))
+    turn = math.radians(angle)
+    turned = np.array([(math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))])
+    finger = points[MIDDLE : MIDDLE + 4, :2]
+    points[MIDDLE : MIDDLE + 4, :2] = finger[0] + (finger - finger[0]) @ turned
+    return points
+
+
 def circle(seconds, turns_per_second, radius=0.4):
     for frame in range(int(seconds * FPS)):
         angle = 2 * math.pi * turns_per_second * frame / FPS

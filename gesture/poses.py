@@ -3,6 +3,7 @@
 import numpy as np
 
 INDEX, MIDDLE, RING, LITTLE = 5, 9, 13, 17  # first joint of each finger
+PEACE_ANGLES = (16, 60)  # degrees between the fingers; more than this is a misread finger
 
 
 def palm_size(points: np.ndarray) -> float:
@@ -61,3 +62,14 @@ def is_closed_fist(points: np.ndarray) -> bool:
     fist = points[INDEX : INDEX + 4]
     gap = np.linalg.norm(fist - points[4], axis=1).min()
     return bool(gap < 0.35 * palm_size(points))
+
+
+def is_peace_sign(points: np.ndarray) -> bool:
+    """Index and middle fingers up and spread apart."""
+    index = points[INDEX + 3, :2] - points[INDEX, :2]
+    middle = points[MIDDLE + 3, :2] - points[MIDDLE, :2]
+    size = np.linalg.norm(index) * np.linalg.norm(middle)
+    if not is_two_fingers(points) or not size:
+        return False
+    angle = np.degrees(np.arccos(np.clip(index @ middle / size, -1, 1)))
+    return bool(PEACE_ANGLES[0] < angle < PEACE_ANGLES[1])

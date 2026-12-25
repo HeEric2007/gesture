@@ -6,7 +6,7 @@ from gesture import macos, overlay
 from gesture.memory import memory_mb
 from gesture.poses import INDEX, MIDDLE, RING
 from gesture.tracking import Hand
-from hands import circle, make_hand, make_thumb
+from hands import circle, make_hand, make_peace, make_thumb
 
 
 def test_rate_counter_settles_on_the_frame_rate():
@@ -125,6 +125,24 @@ def test_holding_a_fist_plays_or_pauses(monkeypatch, tucked, expected):
     monkeypatch.setattr(app, "play_pause", lambda: pressed.append(True))
     play(monkeypatch, [make_thumb(tucked=tucked)] * 40)
     assert pressed == expected
+
+
+def test_a_peace_sign_pauses_and_resumes(monkeypatch):
+    pressed = []
+    monkeypatch.setattr(app, "play_pause", lambda: pressed.append(True))
+    fist, peace, other = [make_thumb(tucked=True)] * 20, [make_peace()] * 30, [make_hand()] * 20
+    play(monkeypatch, peace + other + fist)
+    assert pressed == []
+    play(monkeypatch, peace + other + fist + other + peace + other + fist)
+    assert pressed == [True]
+
+
+@pytest.mark.parametrize("angle", [0, 10, 90])
+def test_two_fingers_together_do_not_pause(monkeypatch, angle):
+    pressed = []
+    monkeypatch.setattr(app, "play_pause", lambda: pressed.append(True))
+    play(monkeypatch, [make_peace(angle)] * 40 + [make_thumb(tucked=True)] * 20)
+    assert pressed == [True]
 
 
 def test_stops_when_using_too_much_memory(monkeypatch):

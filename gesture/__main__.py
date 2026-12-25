@@ -26,7 +26,7 @@ from gesture.overlay import (
     draw_spin,
     draw_status,
 )
-from gesture.poses import is_closed_fist, is_three_fingers
+from gesture.poses import is_closed_fist, is_peace_sign, is_three_fingers
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.swipe import SwipeDetector
@@ -36,6 +36,7 @@ from gesture.volume import VolumeKnob
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
 HOLD_SECONDS = 0.4
+PAUSE_SECONDS = 0.8
 CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
@@ -70,6 +71,8 @@ def run(
     swipe = SwipeDetector()
     three = HoldDetector(is_three_fingers, HOLD_SECONDS)
     fist = HoldDetector(is_closed_fist, HOLD_SECONDS)
+    peace = HoldDetector(is_peace_sign, PAUSE_SECONDS)
+    paused = False
     message, message_until = "", 0.0
     memory_checked = 0.0
     picture_at = time.monotonic()
@@ -95,6 +98,13 @@ def run(
         if recorder:
             recorder.add(start, hand.points if hand else None)
         points = hand.points if hand else None
+        if peace.update(points, start) and not spin.active:
+            paused = not paused
+            message, message_until = "Paused" if paused else "Resumed", start + MESSAGE_SECONDS
+            for detector in (spin, flick, swipe, three, fist):
+                detector.reset()
+        if paused:
+            points = None  # nothing else counts until resumed
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
         swiped = swipe.update(points, start)
@@ -125,9 +135,11 @@ def run(
 
         if hand:
             draw_hand(frame, hand)
-            holding = max(three.progress, fist.progress)
+            holding = max(three.progress, fist.progress, peace.progress)
             if holding and not spin.active:
                 draw_hold(frame, hand.points, holding)
+            elif paused:
+                pass
             elif swipe.ready:
                 draw_flick(frame, hand.points[INDEX_TIP], 1)
                 draw_flick(frame, hand.points[INDEX_TIP], -1)
@@ -140,7 +152,9 @@ def run(
         found = f"{hand.side} hand" if hand else "No hand"
         fps = rate.tick(time.monotonic())
         draw_status(
-            frame, f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms   {found}"
+            frame,
+            f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms   {found}"
+            + ("   PAUSED: hold a peace sign to resume" if paused else ""),
         )
         cv2.imshow(WINDOW, frame)
 
