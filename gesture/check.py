@@ -1,5 +1,6 @@
 """Try each macOS action once and ask whether it worked."""
 
+import subprocess
 import sys
 import time
 
@@ -27,6 +28,13 @@ def there_and_back(forward, back):
     return run
 
 
+def switch_chrome_tabs() -> None:
+    # Shortcuts go to the front window, which is the terminal until this runs.
+    subprocess.run(["/usr/bin/open", "-a", "Google Chrome"], check=True)
+    time.sleep(1.5)
+    there_and_back(macos.next_tab, macos.previous_tab)()
+
+
 # name, what to do first, what should happen, action
 CHECKS = [
     (
@@ -38,9 +46,9 @@ CHECKS = [
     ("Next song", "Keep the song playing.", "the song skip", macos.next_song),
     (
         "Tabs",
-        "After pressing Enter, click a Chrome window with two or more tabs.",
+        "Have two or more tabs open in Chrome. It will come to the front.",
         "the tab change, then change back",
-        there_and_back(macos.next_tab, macos.previous_tab),
+        switch_chrome_tabs,
     ),
     ("Open Claude", "Nothing to prepare.", "Claude open in Chrome", macos.open_claude),
 ]
