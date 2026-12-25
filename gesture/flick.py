@@ -10,8 +10,8 @@ from gesture.poses import is_thumb_out, palm_size
 THUMB_TIP = 4
 
 # Distances are in palm lengths and times in seconds.
-MIN_DISTANCE = 0.8  # how far the hand must move
-MAX_TIME = 0.25  # and how quickly
+MIN_DISTANCE = 0.75  # how far the hand must move
+MAX_TIME = 0.27  # and how quickly
 MAX_SLOPE = 1.5  # up or down movement allowed, compared with sideways
 MAX_GAP = 0.6  # a fast flick can blur the hand out of sight for this long
 LOST_TIME = 0.08  # if the hand vanishes for this long, judge by its last movement
