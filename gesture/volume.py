@@ -2,7 +2,7 @@
 
 from gesture import macos
 
-VOLUME_PER_CIRCLE = 0.15
+VOLUME_PER_CIRCLE = 0.06  # natural spins are two or three circles a second
 
 
 class VolumeKnob:

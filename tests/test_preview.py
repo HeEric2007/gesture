@@ -57,7 +57,7 @@ def test_spinning_a_finger_raises_the_volume(monkeypatch):
     monkeypatch.setattr(app.cv2, "waitKey", lambda ms: 27 if now["frame"] == last else -1)
 
     app.run(Camera(), Tracker())
-    assert 0.65 < levels[-1] < 0.95
+    assert 0.55 < levels[-1] < 0.65
     assert levels == sorted(levels)
 
 
