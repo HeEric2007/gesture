@@ -1,9 +1,12 @@
-"""macOS actions: volume, media keys, and keyboard shortcuts."""
+"""macOS actions: volume, media keys, keyboard shortcuts, and opening pages."""
 
 import ctypes
+import subprocess
 
 import AppKit
 import Quartz
+
+CLAUDE_URL = "https://claude.ai/new"
 
 
 class ActionError(RuntimeError):
@@ -168,3 +171,17 @@ def next_workspace() -> None:
 
 def previous_workspace() -> None:
     _press(_KEY_LEFT, _CONTROL | _ARROW)
+
+
+# --- Apps -------------------------------------------------------------------
+
+
+def open_claude() -> None:
+    """Open Claude in Google Chrome, whatever the default browser is."""
+    result = subprocess.run(
+        ["/usr/bin/open", "-a", "Google Chrome", CLAUDE_URL],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise ActionError(result.stderr.strip() or "Could not open Google Chrome.")

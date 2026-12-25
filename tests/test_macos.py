@@ -56,3 +56,15 @@ def test_keys_fail_loudly_without_permission(posted, monkeypatch):
         with pytest.raises(macos.ActionError):
             action()
     assert posted == []
+
+
+def test_claude_opens_in_chrome(monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return macos.subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(macos.subprocess, "run", fake_run)
+    macos.open_claude()
+    assert calls == [["/usr/bin/open", "-a", "Google Chrome", macos.CLAUDE_URL]]
