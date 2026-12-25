@@ -25,7 +25,7 @@ class HoldDetector:
         """`released` tells a deliberate change of shape from a misread frame."""
         self._shape = shape
         self._released = released
-        self._seconds = seconds
+        self.seconds = seconds
         self.reset()
 
     def reset(self) -> None:
@@ -57,7 +57,7 @@ class HoldDetector:
             self._start, self._place = now, place
         if self._counted:
             return False
-        self.progress = min((now - self._start) / self._seconds, 1.0)
+        self.progress = min((now - self._start) / self.seconds, 1.0)
         if self.progress < 1:
             return False
         self._counted, self.progress = True, 0.0

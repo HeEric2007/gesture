@@ -6,37 +6,15 @@ import time
 
 import cv2
 
-from gesture.flick import THUMB_TIP, FlickDetector
-from gesture.hold import HoldDetector
-from gesture.macos import (
-    ActionError,
-    next_song,
-    next_tab,
-    open_claude,
-    play_pause,
-    previous_song,
-    previous_tab,
-)
+from gesture import settings
+from gesture.controller import Controller
 from gesture.memory import memory_mb
-from gesture.overlay import (
-    draw_flick,
-    draw_hand,
-    draw_hold,
-    draw_message,
-    draw_spin,
-    draw_status,
-)
-from gesture.pinch import PinchDetector
-from gesture.poses import is_closed_fist, is_opened, is_peace_sign, is_three_fingers
+from gesture.overlay import draw_message, draw_status
 from gesture.recording import Recorder
-from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.tracking import HandTracker
-from gesture.volume import VolumeKnob
 
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
-HOLD_SECONDS = 0.4
-PAUSE_SECONDS = 0.6
 CAMERA_PATIENCE = 5.0  # seconds without a picture before giving up
 MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
@@ -65,14 +43,7 @@ def run(
     camera: cv2.VideoCapture, tracker: HandTracker, recorder: Recorder | None = None
 ) -> None:
     rate = RateCounter()
-    spin = SpinDetector()
-    knob = VolumeKnob()
-    flick = FlickDetector()
-    pinch = PinchDetector()
-    three = HoldDetector(is_three_fingers, HOLD_SECONDS, is_closed_fist)
-    fist = HoldDetector(is_closed_fist, HOLD_SECONDS, is_opened)
-    peace = HoldDetector(is_peace_sign, PAUSE_SECONDS, is_closed_fist)
-    paused = False
+    controller = Controller(settings.load())
     message, message_until = "", 0.0
     memory_checked = 0.0
     picture_at = time.monotonic()
@@ -97,61 +68,12 @@ def run(
 
         if recorder:
             recorder.add(start, hand.points if hand else None)
-        points = hand.points if hand else None
-        if peace.update(None if spin.active else points, start):
-            paused = not paused
-            message, message_until = "Paused" if paused else "Resumed", start + MESSAGE_SECONDS
-            for detector in (spin, flick, pinch, three, fist):
-                detector.reset()
-        if paused:
-            points = None  # nothing else counts until resumed
-        dragged = pinch.update(points, start)
-        if pinch.active:
-            points = None  # a pinch can look like a fist or a pointing finger
-            flick.reset()  # or like a hand that vanished during a flick
-        turned = spin.update(points, start)
-        flicked = flick.update(points, start)
-        # A spin must end first, or it would use up the hold.
-        held = None if spin.active else points
-        claude = three.update(held, start)
-        played = fist.update(held, start)
-        if not spin.active:
-            knob.release()
-        result = None
-        try:
-            if turned:
-                result = f"Volume {knob.turn(turned):.0%}"
-            elif flicked and not spin.active:
-                (next_song if flicked > 0 else previous_song)()
-                result = "Next song" if flicked > 0 else "Previous song"
-            elif dragged and not spin.active:
-                (next_tab if dragged > 0 else previous_tab)()
-                result = "Next tab" if dragged > 0 else "Previous tab"
-            elif claude:
-                open_claude()
-                result = "Claude"
-            elif played:
-                play_pause()
-                result = "Play/pause"
-        except ActionError as error:
-            result = str(error)
+        result = controller.update(hand.points if hand else None, start)
         if result:
             message, message_until = result, start + MESSAGE_SECONDS
 
         if hand:
-            draw_hand(frame, hand)
-            holding = max(three.progress, fist.progress, peace.progress)
-            if holding and not spin.active:
-                draw_hold(frame, hand.points, holding)
-            elif paused or pinch.counted:
-                pass  # nothing to do until the hand opens
-            elif pinch.active:
-                draw_flick(frame, hand.points[INDEX_TIP], 1)
-                draw_flick(frame, hand.points[INDEX_TIP], -1)
-            elif spin.pointing:
-                draw_spin(frame, hand.points[INDEX_TIP], spin.progress, spin.active)
-            elif flick.side:
-                draw_flick(frame, hand.points[THUMB_TIP], flick.side)
+            controller.draw(frame, hand)
         if start < message_until:
             draw_message(frame, message)
         found = f"{hand.side} hand" if hand else "No hand"
@@ -159,7 +81,7 @@ def run(
         draw_status(
             frame,
             f"{fps:.0f} FPS   Tracking {tracking_ms:.0f} ms   {found}"
-            + ("   PAUSED: hold a peace sign to resume" if paused else ""),
+            + ("   PAUSED: hold a peace sign to resume" if controller.paused else ""),
         )
         cv2.imshow(WINDOW, frame)
 
