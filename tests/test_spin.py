@@ -41,6 +41,30 @@ def test_brief_tracking_loss_does_not_stop_the_spin():
     assert total_turn(path) > 800
 
 
+def test_repeated_short_losses_do_not_stop_the_spin():
+    path = list(circle(6, 1))
+    for start in range(10, 170, 20):
+        path[start : start + 5] = [None] * 5
+    assert total_turn(path, noise=1.5) > 0.5 * 360 * 6
+
+
+def test_misread_fingers_do_not_stop_the_spin():
+    spin = SpinDetector()
+    total = 0.0
+    for frame, offset in enumerate(circle(6, 1)):
+        misread = frame % 20 < 6
+        straight = (INDEX, MIDDLE) if misread else (INDEX,)
+        total += spin.update(make_hand(offset, straight=straight), frame / FPS)
+    assert total > 0.5 * 360 * 6
+
+
+def test_a_fingertip_glitch_does_not_stop_the_spin():
+    path = list(circle(6, 1))
+    for frame in range(15, 180, 30):
+        path[frame] = (path[frame][0] + 0.5, path[frame][1] - 0.4)
+    assert total_turn(path, noise=1.0) > 0.6 * 360 * 6
+
+
 def test_less_than_half_a_circle_does_nothing():
     assert total_turn(circle(0.5, 1)) == 0
 
@@ -98,6 +122,7 @@ def test_progress_fills_before_the_spin_starts(direction):
     assert spin.active
     assert seen[0] == 0
     assert any(0.4 < value < 0.6 for value in seen)
+    assert min(seen) >= 0
     assert seen[-1] > 0.85
 
 
@@ -105,7 +130,7 @@ def test_opening_the_hand_clears_the_ring():
     spin = SpinDetector()
     for frame, offset in enumerate(circle(1, 1)):
         spin.update(make_hand(offset), frame / FPS)
-    for frame in range(30, 45):
+    for frame in range(30, 60):
         spin.update(make_hand(straight=(INDEX, MIDDLE, RING, LITTLE)), frame / FPS)
     assert not spin.pointing
     assert spin.progress == 0

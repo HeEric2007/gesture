@@ -20,10 +20,15 @@ def straightness(points: np.ndarray, finger: int) -> float:
     return float(base @ end / size) if size else 0.0
 
 
-def is_pointing(points: np.ndarray) -> bool:
-    """Index finger out, with the middle finger and one more curled."""
+def is_pointing(points: np.ndarray, already: bool = False) -> bool:
+    """Index finger out, with the middle finger and one more curled.
+
+    Once pointing, a looser match keeps it going, because fingers shift and blur
+    while the hand moves.
+    """
+    index_min, curled_max = (0.0, 0.8) if already else (0.5, 0.6)
     return (
-        straightness(points, INDEX) > 0.6
-        and straightness(points, MIDDLE) < 0.5
-        and min(straightness(points, RING), straightness(points, LITTLE)) < 0.5
+        straightness(points, INDEX) > index_min
+        and straightness(points, MIDDLE) < curled_max
+        and min(straightness(points, RING), straightness(points, LITTLE)) < curled_max
     )
