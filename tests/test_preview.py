@@ -6,7 +6,7 @@ from gesture import macos, overlay
 from gesture.memory import memory_mb
 from gesture.poses import INDEX, MIDDLE, RING
 from gesture.tracking import Hand
-from hands import circle, make_hand, make_peace, make_thumb
+from hands import circle, make_hand, make_peace, make_pinch, make_thumb
 
 
 def test_rate_counter_settles_on_the_frame_rate():
@@ -102,14 +102,15 @@ def test_flicking_the_thumb_skips_a_song(monkeypatch, distance, expected):
 
 
 @pytest.mark.parametrize(("distance", "expected"), [(1, "next"), (-1, "previous")])
-def test_swiping_two_fingers_switches_tabs(monkeypatch, distance, expected):
+def test_pinching_and_dragging_switches_tabs(monkeypatch, distance, expected):
     tabs = []
     monkeypatch.setattr(app, "next_tab", lambda: tabs.append("next"))
     monkeypatch.setattr(app, "previous_tab", lambda: tabs.append("previous"))
-    there = [1.5 * distance * step / 6 for step in range(1, 7)]
-    path = [0] * 20 + there + there[::-1] + [0] * 20
-    play(monkeypatch, [make_hand((x, 0), straight=(INDEX, MIDDLE)) for x in path])
-    assert tabs == [expected]
+    there = [distance * step / 10 for step in range(11)]
+    drag = [make_pinch(x) for x in [0] * 6 + there]
+    back = [make_pinch(x, gap=0.6) for x in there[::-1] + [0] * 10]
+    play(monkeypatch, (drag + back) * 2)
+    assert tabs == [expected] * 2
 
 
 def test_holding_three_fingers_opens_claude(monkeypatch):

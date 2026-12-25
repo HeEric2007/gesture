@@ -73,13 +73,6 @@ class HandPath:
         furthest = max(moves, key=lambda move: move[0] * direction)
         return self._is_sideways(furthest, direction, distance)
 
-    def spread(self, seconds: float) -> float:
-        """Return how far the hand moved around lately, or infinity if not seen that long."""
-        recent = [p for time, p, _ in self._points if self.last_time - time <= seconds]
-        if not recent or self.last_time - self._points[0][0] < seconds:
-            return float("inf")
-        return float(np.ptp(recent, axis=0).max()) / self.size
-
     def _is_sideways(self, move: np.ndarray, direction: int, distance: float) -> bool:
         across, down = move / self.size
         return across * direction >= distance and abs(down) <= MAX_SLOPE * abs(across)

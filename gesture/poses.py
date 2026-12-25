@@ -3,6 +3,7 @@
 import numpy as np
 
 INDEX, MIDDLE, RING, LITTLE = 5, 9, 13, 17  # first joint of each finger
+THUMB_TIP, INDEX_TIP = 4, 8
 PEACE_ANGLES = (16, 60)  # degrees between the fingers; more than this is a misread finger
 
 
@@ -47,6 +48,12 @@ def is_two_fingers(points: np.ndarray) -> bool:
     out = min(straightness(points, INDEX), straightness(points, MIDDLE))
     curled = (straightness(points, RING) + straightness(points, LITTLE)) / 2
     return out > 0.6 and curled < 0.4
+
+
+def is_index_folded(points: np.ndarray) -> bool:
+    """The index fingertip is down by the palm, as in a fist."""
+    reach = np.linalg.norm(points[INDEX_TIP, :2] - points[0, :2])
+    return bool(reach < 1.15 * palm_size(points))
 
 
 def is_three_fingers(points: np.ndarray) -> bool:

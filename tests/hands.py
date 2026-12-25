@@ -36,6 +36,16 @@ def make_peace(angle=25):
     return points
 
 
+def make_pinch(x=0.0, y=0.0, gap=0.05):
+    """Thumb and index fingertips this far apart, with the other fingers up."""
+    points = make_hand(straight=(MIDDLE, RING, LITTLE))
+    wrist = points[0].copy()
+    points[6:9] = wrist + np.array([(-0.4, -1.4, 0), (-0.5, -1.5, 0), (-0.6, -1.35, 0)]) * PALM
+    points[4] = points[8] + (-gap * PALM, 0, 0)
+    points[:, :2] += np.array((x, y)) * PALM
+    return points
+
+
 def circle(seconds, turns_per_second, radius=0.4):
     for frame in range(int(seconds * FPS)):
         angle = 2 * math.pi * turns_per_second * frame / FPS

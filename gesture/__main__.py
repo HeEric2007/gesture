@@ -26,10 +26,10 @@ from gesture.overlay import (
     draw_spin,
     draw_status,
 )
+from gesture.pinch import PinchDetector
 from gesture.poses import is_closed_fist, is_peace_sign, is_three_fingers
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
-from gesture.swipe import SwipeDetector
 from gesture.tracking import HandTracker
 from gesture.volume import VolumeKnob
 
@@ -68,7 +68,7 @@ def run(
     spin = SpinDetector()
     knob = VolumeKnob()
     flick = FlickDetector()
-    swipe = SwipeDetector()
+    pinch = PinchDetector()
     three = HoldDetector(is_three_fingers, HOLD_SECONDS)
     fist = HoldDetector(is_closed_fist, HOLD_SECONDS)
     peace = HoldDetector(is_peace_sign, PAUSE_SECONDS)
@@ -101,13 +101,15 @@ def run(
         if peace.update(points, start) and not spin.active:
             paused = not paused
             message, message_until = "Paused" if paused else "Resumed", start + MESSAGE_SECONDS
-            for detector in (spin, flick, swipe, three, fist):
+            for detector in (spin, flick, pinch, three, fist):
                 detector.reset()
         if paused:
             points = None  # nothing else counts until resumed
+        dragged = pinch.update(points, start)
+        if pinch.active:
+            points = None  # a pinch can look like a fist or a pointing finger
         turned = spin.update(points, start)
         flicked = flick.update(points, start)
-        swiped = swipe.update(points, start)
         claude = three.update(points, start)
         played = fist.update(points, start)
         if not spin.active:
@@ -119,9 +121,9 @@ def run(
             elif flicked and not spin.active:
                 (next_song if flicked > 0 else previous_song)()
                 result = "Next song" if flicked > 0 else "Previous song"
-            elif swiped and not spin.active:
-                (next_tab if swiped > 0 else previous_tab)()
-                result = "Next tab" if swiped > 0 else "Previous tab"
+            elif dragged and not spin.active:
+                (next_tab if dragged > 0 else previous_tab)()
+                result = "Next tab" if dragged > 0 else "Previous tab"
             elif claude and not spin.active:
                 open_claude()
                 result = "Claude"
@@ -138,9 +140,9 @@ def run(
             holding = max(three.progress, fist.progress, peace.progress)
             if holding and not spin.active:
                 draw_hold(frame, hand.points, holding)
-            elif paused:
-                pass
-            elif swipe.ready:
+            elif paused or pinch.counted:
+                pass  # nothing to do until the hand opens
+            elif pinch.active:
                 draw_flick(frame, hand.points[INDEX_TIP], 1)
                 draw_flick(frame, hand.points[INDEX_TIP], -1)
             elif spin.pointing:

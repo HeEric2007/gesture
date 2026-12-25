@@ -5,8 +5,7 @@ Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
 
 ## Status
 
-Step 3 of 5: hand tracking, volume, song skipping, and tab switching work. The
-rest are next.
+All the gestures below work. Settings, custom gestures, and a menu bar icon are next.
 
     uv sync
     uv run python -m gesture
@@ -21,9 +20,15 @@ To skip songs, make a fist with your thumb pointing right for the next song or l
 the previous one. When an arrow appears, flick your hand quickly the way it points.
 Bringing your hand back does not count as another flick.
 
-To switch tabs, hold up your index and middle fingers. When arrows appear on both sides,
-swipe right for the next tab or left for the previous one. This works in whichever app is
-in front, so click your browser first. Press q or Esc to quit.
+To switch tabs, pinch your thumb and index finger together. When arrows appear on both
+sides, drag right for the next tab or left for the previous one, then open your fingers.
+Each pinch switches one tab. This works in whichever app is in front, so click your
+browser first.
+
+Holding a hand shape still fills a ring around your palm, and the action happens when the
+ring is full. While paused, every gesture except the peace sign is ignored.
+
+Press q or Esc in the video window to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 
@@ -40,13 +45,13 @@ In System Settings > Privacy & Security, allow the app you run this from
 (Terminal, VS Code, ...) under Camera, and under Accessibility for keyboard and
 media keys. Quit and reopen that app afterwards.
 
-## Planned gestures
+## Gestures
 
 | Gesture | Action |
 |---|---|
 | Point and circle your index finger clockwise / counterclockwise | Volume up / down |
 | Fist with thumb pointing right / left, flick that way | Next / previous song |
-| Index and middle fingers together, swipe right / left | Next / previous tab |
+| Pinch thumb and index finger, drag right / left | Next / previous tab |
 | Three fingers up, hold | Open Claude in Google Chrome |
-| Fist, hold | Play / pause |
+| Fist with thumb tucked in, hold | Play / pause |
 | Peace sign (fingers spread), hold for 1 second | Pause / resume tracking |
