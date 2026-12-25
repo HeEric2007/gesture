@@ -4,7 +4,7 @@ from gesture import macos
 from gesture.controller import Controller
 from gesture.poses import INDEX, MIDDLE, RING
 from gesture.settings import Settings
-from hands import FPS, circle, make_hand, make_peace, make_pinch, make_snap, make_thumb
+from hands import FPS, PALM, circle, make_hand, make_peace, make_pinch, make_snap, make_thumb
 
 FIST = [make_thumb(tucked=True)] * 20
 THREE = [make_hand(straight=(INDEX, MIDDLE, RING))] * 20
@@ -107,6 +107,20 @@ def test_two_fingers_together_do_not_pause(monkeypatch, angle):
 def test_snapping_switches_apps_and_nothing_else(done):
     assert play(SNAP + FIST[:10] + SNAP) == ["Switch app"] * 2
     assert done == ["switch_app"] * 2
+
+
+@pytest.mark.parametrize("misread", [3, 2])
+def test_a_relaxed_pointing_hand_still_changes_the_volume(done, misread):
+    """The thumb rests on the middle finger, which is often seen as being out."""
+    hands = []
+    for frame, offset in enumerate(circle(4, 2)):
+        hand = make_hand(offset)
+        if frame % misread == 0:
+            hand[11], hand[12] = hand[9] - (0, 0.55 * PALM, 0), hand[9] - (0, 0.45 * PALM, 0)
+        hand[4] = hand[12] + (-0.15 * PALM, 0, 0)
+        hands.append(hand)
+    messages = play(hands)
+    assert len(messages) > 80 and all(message.startswith("Volume") for message in messages)
 
 
 def test_other_gestures_work_soon_after_a_snap(done):

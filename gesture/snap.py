@@ -24,8 +24,8 @@ class SnapDetector:
         self.reset()
 
     def reset(self) -> None:
-        self.active = False  # getting ready, snapping or settling: not another gesture
-        self.snapped = False  # just now
+        self.ready = False  # the thumb and middle finger are pressed together
+        self.snapped = False  # just now, so the hand is still settling
         self._ready: deque[tuple[float, float]] = deque()  # time and middle finger reach
         self._snapped_at = -math.inf
 
@@ -38,7 +38,7 @@ class SnapDetector:
             self._snapped_at = now
             self._ready.clear()
         self.snapped = now - self._snapped_at < SETTLE_TIME
-        self.active = self.snapped or len(self._ready) >= READY_FRAMES
+        self.ready = len(self._ready) >= READY_FRAMES
         return snapped
 
     def _is_snap(self, points: np.ndarray, now: float) -> bool:

@@ -93,7 +93,9 @@ class Controller:
             snapped = self._snap.update(None if self._busy else points, now)
             if snapped:
                 return self._try(settings.snap)
-            if self._snap.active:  # a snapping hand also points, pinches and closes
+            # Afterwards the hand points or pinches for a moment. Before the snap it must stay
+            # free, since a pointing hand often rests its thumb on the middle finger.
+            if self._snap.snapped:
                 self._forget_others()
                 return None
 
@@ -126,7 +128,8 @@ class Controller:
     @property
     def _busy(self) -> bool:
         """Whether the hand is in the middle of a longer gesture."""
-        return self._spin.active or self._pinch.active
+        turning = self._spin.active or abs(self._spin.progress) > 0.5
+        return turning or self._pinch.active
 
     def _try(self, action: str, degrees: float = 0) -> str:
         """Do the action and return what to tell the user."""
@@ -144,7 +147,7 @@ class Controller:
         draw_hand(frame, hand)
         holding = max(self._three.progress, self._fist.progress, self._peace.progress)
         index, thumb = hand.points[INDEX_TIP], hand.points[THUMB_TIP]
-        if self._snap.active:
+        if self._snap.snapped or (self._snap.ready and not self._spin.pointing):
             draw_spin(frame, hand.points[MIDDLE + 3], 1, self._snap.snapped)
         elif holding and not self._spin.active:
             draw_hold(frame, hand.points, holding)
