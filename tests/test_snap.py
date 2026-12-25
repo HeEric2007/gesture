@@ -2,7 +2,7 @@ import pytest
 
 from gesture.poses import INDEX, LITTLE, MIDDLE, RING
 from gesture.snap import SnapDetector
-from hands import FPS, make_hand, make_peace, make_pinch, make_snap, make_thumb
+from hands import FPS, PALM, make_hand, make_peace, make_pinch, make_snap, make_thumb
 
 READY, DOWN = make_snap(True), make_snap(False)
 
@@ -26,6 +26,23 @@ def test_repeated_snaps_each_count():
 
 def test_a_misread_frame_is_not_a_snap():
     assert snaps([DOWN] * 10 + [READY] + [DOWN] * 10) == 0
+
+
+def test_scattered_misread_frames_are_not_a_snap():
+    assert snaps([READY, DOWN, DOWN] * 10) == 0
+
+
+def test_a_small_movement_of_the_finger_counts():
+    ready = READY.copy()
+    ready[12] = DOWN[12] + (READY[12] - DOWN[12]) * 0.75
+    ready[4] = ready[12] + (0.5 * PALM, 0, 0)
+    assert snaps([ready] * 10 + [DOWN] * 20) == 1
+
+
+def test_a_thumb_that_stays_on_the_finger_is_not_a_snap():
+    resting = DOWN.copy()
+    resting[4] = resting[12] + (0.15 * PALM, 0, 0)
+    assert snaps(([READY] * 10 + [resting] * 10) * 3) == 0
 
 
 def test_letting_go_slowly_is_not_a_snap():
