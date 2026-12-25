@@ -7,6 +7,7 @@ import time
 import cv2
 
 from gesture.macos import ActionError
+from gesture.memory import memory_mb
 from gesture.overlay import draw_hand, draw_message, draw_spin, draw_status
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
@@ -15,6 +16,7 @@ from gesture.volume import VolumeKnob
 
 WINDOW = "Gesture"
 MESSAGE_SECONDS = 1.0
+MEMORY_LIMIT_MB = 1000  # normal use is a few hundred
 CAMERA_HELP = (
     "Could not get a picture from the camera. Allow the app you are running this from "
     "in System Settings > Privacy & Security > Camera, then quit and reopen it. "
@@ -44,6 +46,7 @@ def run(
     spin = SpinDetector()
     knob = VolumeKnob()
     message, message_until = "", 0.0
+    memory_checked = 0.0
     while True:
         ok, frame = camera.read()
         if not ok:
@@ -53,6 +56,11 @@ def run(
         start = time.monotonic()
         hand = tracker.find(frame, start)
         tracking_ms = (time.monotonic() - start) * 1000
+
+        if start - memory_checked > 1:
+            memory_checked = start
+            if memory_mb() > MEMORY_LIMIT_MB:
+                raise RuntimeError("Stopped because Gesture was using too much memory.")
 
         if recorder:
             recorder.add(start, hand.points if hand else None)

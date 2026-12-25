@@ -3,6 +3,7 @@ import pytest
 
 from gesture import __main__ as app
 from gesture import macos, overlay
+from gesture.memory import memory_mb
 from gesture.tracking import Hand
 from hands import circle, make_hand
 
@@ -58,3 +59,24 @@ def test_spinning_a_finger_raises_the_volume(monkeypatch):
     app.run(Camera(), Tracker())
     assert 0.65 < levels[-1] < 0.95
     assert levels == sorted(levels)
+
+
+def test_stops_when_using_too_much_memory(monkeypatch):
+    class Camera:
+        def read(self):
+            return True, np.zeros((720, 1280, 3), np.uint8)
+
+    class Tracker:
+        def find(self, frame, seconds):
+            return None
+
+    monkeypatch.setattr(app, "memory_mb", lambda: app.MEMORY_LIMIT_MB + 1)
+    with pytest.raises(RuntimeError, match="too much memory"):
+        app.run(Camera(), Tracker())
+
+
+def test_memory_reading_follows_real_use():
+    before = memory_mb()
+    block = np.ones(50_000_000, np.uint8)
+    assert 40 < memory_mb() - before < 60
+    del block
