@@ -1,5 +1,6 @@
 """Turn hand positions into macOS actions."""
 
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -24,6 +25,7 @@ from gesture.spin import SpinDetector
 from gesture.tracking import Hand
 from gesture.volume import VolumeKnob
 
+PINCH_MEMORY = 1.5  # seconds after a pinch in which its drags could still look like a circle
 PAUSE_EXTRA = 0.2  # pausing takes a slightly longer hold than other actions
 FIST_MOVE = 0.15  # a busy hand often looks like a fist, but a real one is held this still
 
@@ -76,6 +78,7 @@ class Controller:
         self._forget_others()
 
     def _forget_others(self) -> None:
+        self._pinched_at = -math.inf
         for detector in (self._spin, self._flick, self._pinch, self._three, self._fist):
             detector.reset()
         self._knob.release()
@@ -100,11 +103,22 @@ class Controller:
                 self._forget_others()
                 return None
 
-        dragged = settings.pinch != "none" and self._pinch.update(points, now)
+        dragged = 0
+        if settings.pinch != "none" and not self._spin.active:
+            dragged = self._pinch.update(points, now)
         if self._pinch.active:
-            points = None  # a pinch can look like a fist or a pointing finger
+            self._pinched_at = now
+        turned = 0.0
+        if settings.spin != "none":
+            # A thumb near a circling finger looks like a pinch, so a clear circle wins.
+            pinching = now - self._pinched_at < PINCH_MEMORY
+            turned = self._spin.update(points, now, pinching)
+        if self._spin.active:
+            self._pinch.reset()
+            dragged = 0
+        if self._pinch.active:
+            points = None  # a pinch can look like a fist
             self._flick.reset()  # or like a hand that vanished during a flick
-        turned = settings.spin != "none" and self._spin.update(points, now)
         flicked = settings.flick != "none" and self._flick.update(points, now)
         # A spin must end first, or it would use up the hold.
         held = None if self._spin.active else points

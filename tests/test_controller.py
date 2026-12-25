@@ -132,6 +132,22 @@ def test_a_relaxed_pointing_hand_still_changes_the_volume(done, misread):
     assert len(messages) > 80 and all(message.startswith("Volume") for message in messages)
 
 
+@pytest.mark.parametrize("speed", [1, 2, 3])
+def test_a_thumb_near_the_circling_finger_still_changes_the_volume(done, speed):
+    """It looks like a pinch, but a clear circle wins."""
+    hands = [make_hand(offset) for offset in circle(5, speed)]
+    for hand in hands:
+        hand[4] = hand[8] + (-0.05 * PALM, 0.2 * PALM, 0)
+    messages = play(hands)
+    assert sum(message.startswith("Volume") for message in messages) > 60
+
+
+def test_dragging_back_and_forth_does_not_change_the_volume(done):
+    there = [make_pinch(x / 5) for x in range(11)]
+    back = [make_pinch(x / 5, 0.6 * math.sin(math.pi * x / 10), gap=0.6) for x in range(10, -1, -1)]
+    assert play(([make_pinch()] * 6 + there + back) * 4) == ["Next tab"] * 4
+
+
 def test_other_gestures_work_soon_after_a_snap(done):
     play(SNAP + OTHER + FIST)
     assert done == ["switch_app", "play_pause"]

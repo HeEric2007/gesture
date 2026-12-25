@@ -18,6 +18,7 @@ KEEP_TURN = 90  # turning that must stay visible once it has started
 MIN_RADIUS, MAX_RADIUS = 0.08, 2.0
 MAX_ERROR = 0.3  # how far the path may stray from a circle, as a share of its radius
 START_ERROR = 0.22  # the same, before starting
+SURE_TURN, SURE_RADIUS = 720, 1.0  # if it may be a pinch: twice around, smaller than a drag
 START_ROUNDNESS = 0.5  # height against width; waves and swipes are flatter
 MAX_STRAY = 0.45  # a point this far off the circle is a tracking glitch
 MAX_SIDESTEP = 0.6  # so is a point this far from the middle of its neighbors
@@ -113,6 +114,10 @@ def _is_clear_circle(arc: Arc) -> bool:
     )
 
 
+def _is_sure_circle(arc: Arc) -> bool:
+    return _is_clear_circle(arc) and abs(arc.turn) >= SURE_TURN and arc.radius <= SURE_RADIUS
+
+
 class SpinDetector:
     """Looks for circles in the recent path of the fingertip.
 
@@ -138,8 +143,11 @@ class SpinDetector:
         self.progress = 0.0
         self._path.clear()
 
-    def update(self, points: np.ndarray | None, now: float) -> float:
-        """Return the degrees turned since the last frame; clockwise is positive."""
+    def update(self, points: np.ndarray | None, now: float, pinching: bool = False) -> float:
+        """Return the degrees turned since the last frame; clockwise is positive.
+
+        While `pinching`, only a very clear circle starts a spin.
+        """
         if points is None:
             if now - self._seen_at > LOST_GRACE:
                 self.reset()
@@ -172,7 +180,7 @@ class SpinDetector:
             return self._follow(arcs, now)
         best = max(arcs, key=lambda arc: abs(arc.turn), default=None)
         self.progress = max(-1.0, min(1.0, best.turn / START_TURN)) if best else 0.0
-        clear = next(filter(_is_clear_circle, arcs), None)
+        clear = next(filter(_is_sure_circle if pinching else _is_clear_circle, arcs), None)
         if clear and not self._idle(clear, now):
             self.active = True
             self._start(clear, now)
