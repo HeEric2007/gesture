@@ -23,8 +23,6 @@ SHIFT = Quartz.kCGEventFlagMaskShift
     [
         (macos.next_tab, 48, CONTROL),
         (macos.previous_tab, 48, CONTROL | SHIFT),
-        (macos.next_workspace, 124, CONTROL),
-        (macos.previous_workspace, 123, CONTROL),
     ],
 )
 def test_shortcuts_press_and_release(posted, action, key, modifiers):

@@ -20,7 +20,6 @@ from (Terminal, VS Code, ...): System Settings > Privacy & Security > Accessibil
 | Point and circle your index finger clockwise / counterclockwise | Volume up / down |
 | Fist with thumb out, flick right / left | Next / previous song |
 | Index and middle fingers together, swipe right / left | Next / previous tab |
-| Open palm, swipe right / left | Next / previous workspace |
 | Three fingers up, hold | Open Claude in Google Chrome |
 | Fist, hold | Play / pause |
 | Peace sign (fingers spread), hold for 1 second | Pause / resume tracking |

@@ -37,12 +37,6 @@ CHECKS = [
     ),
     ("Next song", "Keep the song playing.", "the song skip", macos.next_song),
     (
-        "Workspaces",
-        "Have at least two desktops, and be on one with another to its right.",
-        "the screen slide right, then back",
-        there_and_back(macos.next_workspace, macos.previous_workspace),
-    ),
-    (
         "Tabs",
         "After pressing Enter, click a Chrome window with two or more tabs.",
         "the tab change, then change back",

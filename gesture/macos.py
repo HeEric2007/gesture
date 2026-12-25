@@ -98,10 +98,8 @@ def set_volume(level: float) -> None:
 
 _CONTROL = Quartz.kCGEventFlagMaskControl
 _SHIFT = Quartz.kCGEventFlagMaskShift
-# Real arrow keys carry these two flags, and macOS shortcuts may expect them.
-_ARROW = Quartz.kCGEventFlagMaskSecondaryFn | Quartz.kCGEventFlagMaskNumericPad
 
-_KEY_TAB, _KEY_LEFT, _KEY_RIGHT = 48, 123, 124
+_KEY_TAB = 48
 _MEDIA_PLAY, _MEDIA_NEXT, _MEDIA_PREVIOUS = 16, 17, 18
 
 
@@ -163,14 +161,6 @@ def next_tab() -> None:
 
 def previous_tab() -> None:
     _press(_KEY_TAB, _CONTROL | _SHIFT)
-
-
-def next_workspace() -> None:
-    _press(_KEY_RIGHT, _CONTROL | _ARROW)
-
-
-def previous_workspace() -> None:
-    _press(_KEY_LEFT, _CONTROL | _ARROW)
 
 
 # --- Apps -------------------------------------------------------------------
