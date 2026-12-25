@@ -13,6 +13,7 @@ from gesture.macos import (
     next_song,
     next_tab,
     open_claude,
+    play_pause,
     previous_song,
     previous_tab,
 )
@@ -25,7 +26,7 @@ from gesture.overlay import (
     draw_spin,
     draw_status,
 )
-from gesture.poses import is_three_fingers
+from gesture.poses import is_closed_fist, is_three_fingers
 from gesture.recording import Recorder
 from gesture.spin import INDEX_TIP, SpinDetector
 from gesture.swipe import SwipeDetector
@@ -68,6 +69,7 @@ def run(
     flick = FlickDetector()
     swipe = SwipeDetector()
     three = HoldDetector(is_three_fingers, HOLD_SECONDS)
+    fist = HoldDetector(is_closed_fist, HOLD_SECONDS)
     message, message_until = "", 0.0
     memory_checked = 0.0
     picture_at = time.monotonic()
@@ -97,6 +99,7 @@ def run(
         flicked = flick.update(points, start)
         swiped = swipe.update(points, start)
         claude = three.update(points, start)
+        played = fist.update(points, start)
         if not spin.active:
             knob.release()
         result = None
@@ -112,6 +115,9 @@ def run(
             elif claude and not spin.active:
                 open_claude()
                 result = "Claude"
+            elif played and not spin.active:
+                play_pause()
+                result = "Play/pause"
         except ActionError as error:
             result = str(error)
         if result:
@@ -119,8 +125,9 @@ def run(
 
         if hand:
             draw_hand(frame, hand)
-            if three.progress:
-                draw_hold(frame, hand.points, three.progress)
+            holding = max(three.progress, fist.progress)
+            if holding and not spin.active:
+                draw_hold(frame, hand.points, holding)
             elif swipe.ready:
                 draw_flick(frame, hand.points[INDEX_TIP], 1)
                 draw_flick(frame, hand.points[INDEX_TIP], -1)

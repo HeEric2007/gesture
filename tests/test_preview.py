@@ -119,6 +119,14 @@ def test_holding_three_fingers_opens_claude(monkeypatch):
     assert opened == [True]
 
 
+@pytest.mark.parametrize(("tucked", "expected"), [(True, [True]), (False, [])])
+def test_holding_a_fist_plays_or_pauses(monkeypatch, tucked, expected):
+    pressed = []
+    monkeypatch.setattr(app, "play_pause", lambda: pressed.append(True))
+    play(monkeypatch, [make_thumb(tucked=tucked)] * 40)
+    assert pressed == expected
+
+
 def test_stops_when_using_too_much_memory(monkeypatch):
     class Camera:
         def read(self):

@@ -52,3 +52,12 @@ def is_three_fingers(points: np.ndarray) -> bool:
     """Index, middle and ring fingers up, with the little finger curled."""
     up = min(straightness(points, finger) for finger in (INDEX, MIDDLE, RING))
     return up > 0.7 and straightness(points, LITTLE) < 0.4
+
+
+def is_closed_fist(points: np.ndarray) -> bool:
+    """A fist with the thumb tucked against it."""
+    if max(straightness(points, finger) for finger in (INDEX, MIDDLE, RING, LITTLE)) > 0.3:
+        return False
+    fist = points[INDEX : INDEX + 4]
+    gap = np.linalg.norm(fist - points[4], axis=1).min()
+    return bool(gap < 0.35 * palm_size(points))
