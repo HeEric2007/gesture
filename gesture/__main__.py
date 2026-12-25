@@ -1,4 +1,4 @@
-"""Show the webcam with live hand tracking. Press q or Esc to quit."""
+"""Control macOS with hand gestures. Press q or Esc in the video window to quit."""
 
 import argparse
 import sys
@@ -6,10 +6,14 @@ import time
 
 import cv2
 
-from gesture.overlay import draw_hand, draw_status
+from gesture.macos import ActionError
+from gesture.overlay import draw_hand, draw_message, draw_status
+from gesture.spin import SpinDetector
 from gesture.tracking import HandTracker
+from gesture.volume import VolumeKnob
 
 WINDOW = "Gesture"
+MESSAGE_SECONDS = 1.0
 CAMERA_HELP = (
     "Could not get a picture from the camera. Allow the app you are running this from "
     "in System Settings > Privacy & Security > Camera, then quit and reopen it. "
@@ -34,6 +38,9 @@ class RateCounter:
 
 def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
     rate = RateCounter()
+    spin = SpinDetector()
+    knob = VolumeKnob()
+    message, message_until = "", 0.0
     while True:
         ok, frame = camera.read()
         if not ok:
@@ -44,8 +51,20 @@ def run(camera: cv2.VideoCapture, tracker: HandTracker) -> None:
         hand = tracker.find(frame, start)
         tracking_ms = (time.monotonic() - start) * 1000
 
+        turned = spin.update(hand.points if hand else None, start)
+        if turned:
+            try:
+                message = f"Volume {knob.turn(turned):.0%}"
+            except ActionError as error:
+                message = str(error)
+            message_until = start + MESSAGE_SECONDS
+        elif not spin.active:
+            knob.release()
+
         if hand:
             draw_hand(frame, hand)
+        if start < message_until:
+            draw_message(frame, message)
         found = f"{hand.side} hand" if hand else "No hand"
         fps = rate.tick(time.monotonic())
         draw_status(

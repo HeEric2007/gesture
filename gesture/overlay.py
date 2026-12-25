@@ -30,3 +30,15 @@ def draw_status(frame: np.ndarray, text: str) -> None:
     (width, height), _ = cv2.getTextSize(text, font, scale, 1)
     cv2.rectangle(frame, (12, 12), (width + 36, height + 36), (0, 0, 0), -1)
     cv2.putText(frame, text, (24, height + 23), font, scale, (255, 255, 255), 1, cv2.LINE_AA)
+
+
+def draw_message(frame: np.ndarray, text: str) -> None:
+    """Show what a gesture just did, centered near the bottom."""
+    font, scale = cv2.FONT_HERSHEY_SIMPLEX, 1.4
+    (width, height), _ = cv2.getTextSize(text, font, scale, 2)
+    if width > frame.shape[1] - 80:  # shrink long error messages to fit
+        scale *= (frame.shape[1] - 80) / width
+        (width, height), _ = cv2.getTextSize(text, font, scale, 2)
+    x, y = (frame.shape[1] - width) // 2, frame.shape[0] - 50
+    cv2.rectangle(frame, (x - 24, y - height - 20), (x + width + 24, y + 24), (0, 0, 0), -1)
+    cv2.putText(frame, text, (x, y), font, scale, (255, 255, 255), 2, cv2.LINE_AA)

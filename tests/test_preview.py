@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 
 from gesture import __main__ as app
-from gesture import overlay
+from gesture import macos, overlay
 from gesture.tracking import Hand
+from hands import circle, make_hand
 
 
 def test_rate_counter_settles_on_the_frame_rate():
@@ -29,3 +30,33 @@ def test_camera_failure_is_explained():
 
     with pytest.raises(RuntimeError, match="Privacy & Security > Camera"):
         app.run(NoCamera(), tracker=None)
+
+
+def test_spinning_a_finger_raises_the_volume(monkeypatch):
+    levels = [0.5]
+    monkeypatch.setattr(macos, "get_volume", lambda: levels[-1])
+    monkeypatch.setattr(macos, "set_volume", levels.append)
+    path = list(circle(3, 1))
+    frames = iter(range(len(path)))
+    now = {"frame": 0}
+
+    class Camera:
+        def read(self):
+            now["frame"] = next(frames)
+            return True, np.zeros((720, 1280, 3), np.uint8)
+
+    class Tracker:
+        device = "GPU"
+
+        def find(self, frame, seconds):
+            return Hand(make_hand(path[now["frame"]]), "Right")
+
+    monkeypatch.setattr(app.time, "monotonic", lambda: now["frame"] / 30)
+    monkeypatch.setattr(app.cv2, "imshow", lambda name, frame: None)
+    monkeypatch.setattr(app.cv2, "getWindowProperty", lambda *args: 1)
+    last = len(path) - 1
+    monkeypatch.setattr(app.cv2, "waitKey", lambda ms: 27 if now["frame"] == last else -1)
+
+    app.run(Camera(), Tracker())
+    assert 0.65 < levels[-1] < 0.95
+    assert levels == sorted(levels)

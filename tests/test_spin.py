@@ -1,0 +1,86 @@
+import math
+
+import numpy as np
+import pytest
+
+from gesture.filters import OneEuroFilter
+from gesture.poses import INDEX, LITTLE, MIDDLE, RING, is_pointing
+from gesture.spin import SpinDetector
+from hands import FPS, circle, make_hand
+
+def total_turn(path, noise=0.0, **hand):
+    rng = np.random.default_rng(1)
+    spin = SpinDetector()
+    total = 0.0
+    for frame, offset in enumerate(path):
+        points = None if offset is None else make_hand(offset, **hand)
+        if points is not None:
+            points += rng.normal(0, noise, points.shape)
+        total += spin.update(points, frame / FPS)
+    return total
+
+
+@pytest.mark.parametrize("speed", [0.6, 1.0, 2.0])
+@pytest.mark.parametrize("radius", [0.25, 0.5, 1.0])
+@pytest.mark.parametrize("direction", [1, -1])
+def test_circles_count_in_the_right_direction(speed, radius, direction):
+    total = total_turn(circle(4, speed * direction, radius), noise=1.0)
+    turned = 360 * 4 * speed * direction
+    # Up to about one circle is spent starting the gesture.
+    assert 0.5 < total / turned <= 1.0
+
+
+@pytest.mark.parametrize("palm", [60, 250])
+def test_works_near_and_far(palm):
+    assert total_turn(circle(3, 1), noise=palm / 120, palm=palm) > 500
+
+
+def test_brief_tracking_loss_does_not_stop_the_spin():
+    path = list(circle(4, 1))
+    path[60:64] = [None] * 4
+    assert total_turn(path) > 800
+
+
+def test_less_than_half_a_circle_does_nothing():
+    assert total_turn(circle(0.5, 1)) == 0
+
+
+def test_holding_still_does_nothing():
+    assert total_turn([(0, 0)] * 300, noise=2.0) == 0
+
+
+@pytest.mark.parametrize("speed", [0.5, 1, 2])
+@pytest.mark.parametrize("axis", [(1, 0), (0, 1), (0.7, 0.7)])
+def test_waving_back_and_forth_does_nothing(speed, axis):
+    wave = (math.sin(2 * math.pi * speed * f / FPS) for f in range(300))
+    assert total_turn([(axis[0] * w, axis[1] * w) for w in wave], noise=1.5) == 0
+
+
+def test_circling_an_open_hand_does_nothing():
+    open_hand = (INDEX, MIDDLE, RING, LITTLE)
+    assert total_turn(circle(4, 1), straight=open_hand) == 0
+
+
+def test_stopping_ends_the_spin():
+    spin = SpinDetector()
+    path = list(circle(3, 1))
+    for frame, offset in enumerate(path):
+        spin.update(make_hand(offset), frame / FPS)
+    assert spin.active
+    for frame in range(len(path), len(path) + 30):
+        spin.update(make_hand(path[-1]), frame / FPS)
+    assert not spin.active
+
+
+def test_pointing_needs_only_the_index_finger():
+    assert is_pointing(make_hand())
+    assert not is_pointing(make_hand(straight=()))
+    assert not is_pointing(make_hand(straight=(INDEX, MIDDLE)))
+
+
+def test_filter_steadies_a_still_hand():
+    rng = np.random.default_rng(1)
+    noisy = rng.normal(0, 0.02, (300, 2))
+    smooth = OneEuroFilter()
+    out = np.array([smooth(value, i / FPS) for i, value in enumerate(noisy)])
+    assert out[30:].std() < 0.7 * noisy[30:].std()

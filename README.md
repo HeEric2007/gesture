@@ -5,12 +5,14 @@ Tracking runs at the webcam's own frame rate (30 FPS on the built-in camera).
 
 ## Status
 
-Step 2 of 5: live hand tracking works. Gestures do not trigger actions yet.
+Step 3 of 5: hand tracking and the volume gesture work. The rest are next.
 
     uv sync
     uv run python -m gesture
 
-This shows your webcam with the tracked hand drawn on it. Press q or Esc to quit.
+This shows your webcam with the tracked hand drawn on it. Point your index finger and
+circle it clockwise to raise the volume, or counterclockwise to lower it. The first
+circle starts the gesture, then each full circle is 15%. Press q or Esc to quit.
 The first run downloads the hand tracking model (8 MB). After that no internet is
 needed, and camera images never leave your Mac.
 
