@@ -51,7 +51,7 @@ def test_points_are_in_pixels(monkeypatch, tmp_path):
     point = type("Point", (), {"x": 0.5, "y": 0.25, "z": -0.1})
     tracker, _ = tracker_with(monkeypatch, tmp_path, [[point] * 21])
     hand = tracker.find(np.zeros((100, 200, 3), np.uint8), 0)
-    assert hand.side == "Right"
+    assert hand.side == "Left"  # swapped because the frame is mirrored
     assert hand.points.shape == (21, 3)
     np.testing.assert_allclose(hand.points[0], (100, 25, -20))
 

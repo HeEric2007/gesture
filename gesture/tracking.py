@@ -21,7 +21,7 @@ MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "hand_landmarke
 @dataclass(frozen=True)
 class Hand:
     points: np.ndarray  # 21 rows of x, y, z in pixels; smaller z is closer
-    side: str  # "Left" or "Right"
+    side: str  # the user's "Left" or "Right" hand
 
 
 def ensure_model(path: Path = MODEL_PATH) -> Path:
@@ -80,7 +80,9 @@ class HandTracker:
         height, width = frame.shape[:2]
         points = np.array([(p.x, p.y, p.z) for p in result.hand_landmarks[0]])
         points *= (width, height, width)
-        return Hand(points, result.handedness[0][0].category_name)
+        # The frame is mirrored, so MediaPipe names the opposite hand.
+        side = "Left" if result.handedness[0][0].category_name == "Right" else "Right"
+        return Hand(points, side)
 
     def close(self) -> None:
         self._landmarker.close()
